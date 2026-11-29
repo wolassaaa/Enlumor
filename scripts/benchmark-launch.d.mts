@@ -1,1 +1,4 @@
-export function benchmarkLaunch(executable: string | undefined, root: string): { executablePath?: string; args: string[] };
+export function benchmarkLaunch(
+  executable: string | undefined,
+  root: string,
+): { executablePath?: string; args: string[] };

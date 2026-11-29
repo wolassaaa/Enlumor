@@ -26,7 +26,5 @@ export type ArrivalKind = 'answer' | 'route' | 'explanation';
 export function arrivalNotice(kind: ArrivalKind, hasTour: boolean): string {
   if (kind === 'route') return '探索路线已生成，在下方切入点里。';
   if (kind === 'explanation') return '这一处的讲解已到。';
-  return hasTour
-    ? '回答已到。你在读别处，所以没有自动跳转；点「带我走一遍」回到原文。'
-    : '回答已到，在下方对话里。';
+  return hasTour ? '回答已到。你在读别处，所以没有自动跳转；点「带我走一遍」回到原文。' : '回答已到，在下方对话里。';
 }
