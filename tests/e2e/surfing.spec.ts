@@ -230,7 +230,11 @@ for (const mode of ['cancel', 'failure'] as const)
       if (mode === 'cancel') {
         await page.getByRole('button', { name: '暂停 Surfing', exact: true }).click();
         release();
-      } else await expect(page.getByRole('alert')).toContainText('AI_HTTP_429');
+      } else {
+        // A new reader gets the cause and the next step in Chinese, with the code kept for diagnosis.
+        await expect(page.getByRole('alert')).toContainText('被服务商限流');
+        await expect(page.getByRole('alert')).toContainText('AI_HTTP_429');
+      }
       await page.getByRole('button', { name: '生成探索切入点', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Old entry', exact: true })).toBeVisible();
       expect(calls).toBe(3);

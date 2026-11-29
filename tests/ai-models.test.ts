@@ -117,6 +117,15 @@ for (const [label, status, body, code] of [
   ],
   ['unrelated bad request', 400, { error: { message: 'temperature must be between 0 and 2' } }, 'AI_HTTP_400'],
   ['server error', 500, { error: { message: 'maximum context length is 4096' } }, 'AI_HTTP_500'],
+  // Out of money is its own case, not a rate limit: the reader has to top up, not wait.
+  ['DeepSeek out of balance', 402, { error: { message: 'Insufficient Balance' } }, 'AI_INSUFFICIENT_BALANCE'],
+  [
+    'OpenAI out of quota',
+    429,
+    { error: { message: 'You exceeded your current quota.', code: 'insufficient_quota' } },
+    'AI_INSUFFICIENT_BALANCE',
+  ],
+  ['plain rate limit', 429, { error: { message: 'Rate limit reached for requests' } }, 'AI_HTTP_429'],
 ] as const)
   it(`${label}: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated`, async () => {
     const endpoint = await server((_q, res) => {

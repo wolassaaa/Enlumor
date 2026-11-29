@@ -57,6 +57,7 @@ import { PageGlyph } from './brand';
 import { arrivalNotice, takeoverEffect } from './surfing-takeover';
 import { tourKeyAction } from './surfing-tour-keys';
 import { surfingSendScope } from '../shared/surfing-scope';
+import { aiErrorMessage } from '../shared/ai-error-messages';
 const labels: Record<string, string> = {
   idle: '尚未准备',
   preparing: '准备本地文字中',
@@ -377,7 +378,7 @@ export function SurfingPanel({
   function fail(value: unknown) {
     stopPlaying();
     if (mounted.current) {
-      setError(value instanceof Error ? value.message : String(value));
+      setError(aiErrorMessage(value instanceof Error ? value.message : String(value)));
       setStatus('error');
     }
   }
