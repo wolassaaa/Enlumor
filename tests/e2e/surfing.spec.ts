@@ -336,9 +336,16 @@ test('Surfing failed save keeps progress, blocks close and permits explicit retr
     await page.getByRole('button', { name: '关闭 Surfing', exact: true }).click();
     await expect(page.getByLabel('Surfing 共读', { exact: true })).toHaveCount(1);
     await expect(page.getByLabel('Surfing 解释', { exact: true })).toContainText('Unsaved explanation remains visible');
+    const retry = page.getByRole('button', { name: '重试保存 Surfing 进度', exact: true }),
+      saveStatus = page.getByLabel('Surfing 保存状态', { exact: true });
+    await expect(retry).toBeVisible();
     db.exec('DROP TRIGGER fail_surfing_save');
-    await page.getByRole('button', { name: '重试保存 Surfing 进度', exact: true }).click();
-    await expect(page.getByLabel('Surfing 保存状态', { exact: true })).toHaveText('已保存');
+    // The reading autosave (500 ms after the page last moved) also retries a failed Surfing save, so when the scroll to the
+    // explained passage settles late the progress is already saved and the button has gone; otherwise the explicit retry saves it.
+    await expect(async () => {
+      if ((await saveStatus.textContent()) !== '已保存') await retry.click({ timeout: 1000 });
+      await expect(saveStatus).toHaveText('已保存', { timeout: 1000 });
+    }).toPass();
     await page.getByRole('button', { name: '关闭 Surfing', exact: true }).click();
     await expect(page.getByLabel('Surfing 共读', { exact: true })).toHaveCount(0);
   } finally {
