@@ -23,14 +23,17 @@ const validDwell=(v:unknown):v is number=>Number.isInteger(v)&&(v as number)>=5&
 import {createSurfingCommandHost} from './surfing-command-host';
 import type {PdfReader} from './pdf-reader';
 import {PageGlyph} from './brand';
+import {arrivalNotice,takeoverEffect} from './surfing-takeover';
 const labels:Record<string,string>={idle:'尚未准备',preparing:'准备本地文字中',prepared:'已准备文字',loading:'生成探索路线中',explaining:'解释中',ready:'等待你的选择',paused:'已暂停',error:'需要处理'};
-export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,settingsOpen,onSettings,onExit,pageIndex}:{document:OpenedDocument;reader:PdfReader;takeover:number;takeoverRef:{current:(()=>void)|null};flushRef:{current:(()=>Promise<void>)|null};settingsOpen:boolean;pageIndex:number;onSettings:()=>void;onExit:()=>void}){
+export function SurfingPanel({document:doc,reader,takeover,takeoverRef,cancelRef,flushRef,settingsOpen,onSettings,onExit,pageIndex}:{document:OpenedDocument;reader:PdfReader;takeover:number;takeoverRef:{current:(()=>void)|null};cancelRef:{current:(()=>void)|null};flushRef:{current:(()=>Promise<void>)|null};settingsOpen:boolean;pageIndex:number;onSettings:()=>void;onExit:()=>void}){
  const [status,setStatus]=useState('idle'),[error,setError]=useState(''),[snapshot,setSnapshot]=useState<SurfingContext|null>(null),[route,setRoute]=useState<SurfingRoute|null>(null),[profiles,setProfiles]=useState<AiProfileView[]>([]),[profileId,setProfileId]=useState(''),[thinkingLevels,setThinkingLevels]=useState<Record<string,string>>(()=>readPreference('thinking',(v):v is Record<string,string>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.values(v).every(x=>typeof x==='string'),{})),[capacity,setCapacity]=useState(''),[consent,setConsent]=useState(false),[selected,setSelected]=useState<number|null>(null),[answers,setAnswers]=useState<Record<number,SurfingExplanation>>({});
  const [question,setQuestion]=useState(''),[conversation,setConversation]=useState<{id:string;question:string;explanation:SurfingExplanation}[]>([]);
  // The path to an answer being walked: which answer, which step, whether it moves on by itself, and seconds left there.
  const [tour,setTour]=useState<{id:string;steps:SurfingTourStep[];step:number;playing:boolean;remaining:number|null}|null>(null),tourRef=useRef(tour),tourTimer=useRef<ReturnType<typeof setInterval>|null>(null),tourEpoch=useRef(0);tourRef.current=tour;
  const [stepNote,setStepNote]=useState(''),[playing,setPlaying]=useState(false),[playNote,setPlayNote]=useState(''),[remaining,setRemaining]=useState<number|null>(null),[dwell,setDwell]=useState(()=>readPreference('dwell',validDwell,DEFAULT_DWELL)),[depth,setDepth]=useState<SurfingDepth>(()=>readPreference('depth',validDepth,'standard'));
  const [saveStatus,setSaveStatus]=useState('尚未保存'),[saveError,setSaveError]=useState('');
+ // A reply that arrived while the reader was reading elsewhere, and the request they took over from.
+ const [arrival,setArrival]=useState(''),tookOver=useRef<string|null>(null);
  const routeRevision=useRef(0),pendingSave=useRef<SurfingSaveInput|null>(null),saveRunning=useRef(false),saveFlight=useRef<Promise<void>>(Promise.resolve());
  const panel=useRef<HTMLElement>(null),playingRef=useRef(false),playRequests=useRef(0),dwellTimer=useRef<ReturnType<typeof setInterval>|null>(null),waitingAdvance=useRef(false),selectedRef=useRef(selected),profilesRef=useRef(profiles),capacityRef=useRef(capacity),mounted=useRef(true),epoch=useRef(0),preparing=useRef(0),source=useRef(snapshot),profileRef=useRef(profileId),routeRef=useRef(route),answersRef=useRef(answers),lastTakeover=useRef(takeover);source.current=snapshot;profileRef.current=profileId;profilesRef.current=profiles;capacityRef.current=capacity;routeRef.current=route;answersRef.current=answers;selectedRef.current=selected;
  const job=useRef<{id:string;profileId:string;source:SurfingContext;index?:number;question?:string}|null>(null),host=useRef<ReturnType<typeof createSurfingCommandHost>|null>(null);
@@ -46,7 +49,7 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
  function queueSave(index:number|null){const current=source.current;if(!current||!routeRef.current||routeRevision.current<1)return;pendingSave.current={context:{...current.context},routeRevision:routeRevision.current,selected:index};setSaveStatus('保存中');void persist().catch(()=>{});}
  async function close(){pause();try{await persist();onExit();}catch{/* saved error and visible progress remain */}}
  async function openSettings(){pause();try{await persist();onSettings();}catch{/* keep progress visible */}}
- async function changeProfile(id:string){pause();const version=++epoch.current;try{await persist();}catch{return;}if(!mounted.current||version!==epoch.current)return;setProfileId(id);profileRef.current=id;setConversation([]);stopTour(true);setConsent(false);setRoute(null);routeRef.current=null;setAnswers({});answersRef.current={};setSelected(null);routeRevision.current=0;setSaveStatus('尚未保存');}
+ async function changeProfile(id:string){pause();const version=++epoch.current;try{await persist();}catch{return;}if(!mounted.current||version!==epoch.current)return;setProfileId(id);profileRef.current=id;setConversation([]);setArrival('');stopTour(true);setConsent(false);setRoute(null);routeRef.current=null;setAnswers({});answersRef.current={};setSelected(null);routeRevision.current=0;setSaveStatus('尚未保存');}
  function stopPlaying(){playingRef.current=false;waitingAdvance.current=false;if(dwellTimer.current)clearInterval(dwellTimer.current);dwellTimer.current=null;if(mounted.current){setPlaying(false);setRemaining(null);}}
  function stopTour(clear=false){if(tourTimer.current)clearInterval(tourTimer.current);tourTimer.current=null;tourEpoch.current++;const t=tourRef.current;if(!t)return;const next=clear?null:{...t,playing:false,remaining:null};tourRef.current=next;if(mounted.current)setTour(next);}
  /** Takes the reader to one step: a glide to its passage, a closer look if the step asks for it, then (when playing) a
@@ -54,7 +57,7 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
  async function tourTo(id:string,steps:SurfingTourStep[],step:number,play:boolean){
   const s=source.current,target=steps[step];if(!s||!target)return;
   if(tourTimer.current)clearInterval(tourTimer.current);tourTimer.current=null;const version=++tourEpoch.current;stopPlaying();
-  const at={id,steps,step,playing:play,remaining:null};tourRef.current=at;setTour(at);
+  const at={id,steps,step,playing:play,remaining:null};tourRef.current=at;setTour(at);setArrival('');
   const block=s.passages.find(p=>p.id===target.passageId);if(!block)return;
   const result=await host.current!.run({type:'show_evidence',pageIndex:block.pageIndex,passageId:block.id});
   if(!mounted.current||version!==tourEpoch.current)return;
@@ -64,9 +67,14 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
   const seconds=Math.min(dwell,Math.max(5,Math.round(4+target.text.length/8))),end=Date.now()+seconds*1000;setTour(t=>t&&t.id===id?{...t,remaining:seconds}:t);
   tourTimer.current=setInterval(()=>{if(version!==tourEpoch.current)return;const left=Math.max(0,Math.ceil((end-Date.now())/1000));setTour(t=>t&&t.id===id?{...t,remaining:left}:t);if(left>0)return;clearInterval(tourTimer.current!);tourTimer.current=null;void tourTo(id,steps,step+1,true);},250);
  }
- function pause(){stopPlaying();stopTour();setStepNote('');epoch.current++;const active=job.current;job.current=null;host.current?.invalidate();const s=source.current;if(s&&active)void window.enlumor.cancelSurfing(s.context);if(mounted.current)setStatus('paused');}
- /** Scrolling, takeover and backgrounding pause model work only; local text preparation is allowed to finish. */
- function interrupt(){if(preparing.current&&!job.current)return;pause();}
+ function pause(){stopPlaying();stopTour();setStepNote('');epoch.current++;const active=job.current;job.current=null;tookOver.current=null;host.current?.invalidate();const s=source.current;if(s&&active)void window.enlumor.cancelSurfing(s.context);if(mounted.current)setStatus('paused');}
+ /** Reader input while a request is in flight keeps the request and stops only what moves the page (see surfing-takeover). */
+ function interrupt(){
+  const effect=takeoverEffect({preparing:!!preparing.current,requestInFlight:!!job.current});
+  if(effect==='pause'){pause();return;}
+  if(effect!=='stop-motion')return;
+  stopPlaying();stopTour();epoch.current++;host.current?.invalidate();tookOver.current=job.current!.id;
+ }
  /** The service says the prompt does not fit: adopt the window it states (or a smaller guess), remember it, and let the reader retry. */
  function lowerWindow(code:string){
   // Called from the long-lived text listener, so read current state through refs.
@@ -78,7 +86,7 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
   fail(Error(`这篇论文超出了该模型的实际上下文窗口，已将窗口调整为 ${next} tokens，请重试。`));
  }
  function fail(value:unknown){stopPlaying();if(mounted.current){setError(value instanceof Error?value.message:String(value));setStatus('error');}}
- async function prepare(){setConversation([]);stopTour(true);pause();const version=++epoch.current;try{await persist();}catch{return;}if(!mounted.current||epoch.current!==version)return;setSnapshot(null);source.current=null;setRoute(null);routeRef.current=null;setAnswers({});answersRef.current={};setSelected(null);setError('');setSaveError('');setSaveStatus('尚未保存');routeRevision.current=0;setConsent(false);setStatus('preparing');preparing.current=version;
+ async function prepare(){setConversation([]);setArrival('');stopTour(true);pause();const version=++epoch.current;try{await persist();}catch{return;}if(!mounted.current||epoch.current!==version)return;setSnapshot(null);source.current=null;setRoute(null);routeRef.current=null;setAnswers({});answersRef.current={};setSelected(null);setError('');setSaveError('');setSaveStatus('尚未保存');routeRevision.current=0;setConsent(false);setStatus('preparing');preparing.current=version;
   try{const next=unwrap(await window.enlumor.prepareSurfing(doc.id).finally(()=>{if(preparing.current===version)preparing.current=0;}));if(!mounted.current||epoch.current!==version)return;source.current=next;setSnapshot(next);setStatus('prepared');
    try{const restored=unwrap(await window.enlumor.getSavedSurfingProgress(next.context));if(!mounted.current||epoch.current!==version)return;if(restored){const saved=restored.session;routeRef.current=saved.route;setRoute(saved.route);routeRevision.current=restored.routeRevision;setSelected(saved.selected);answersRef.current=saved.answers;setAnswers(saved.answers);profileRef.current=saved.source.profileId;setProfileId(saved.source.profileId);setCapacity(String(saved.contextWindowTokens));setConsent(false);setSaveStatus('已保存');setStatus('paused');}}
    catch(e){if(mounted.current&&epoch.current===version){setSaveStatus('未恢复');setSaveError('保存的进度未恢复：'+(e instanceof Error?e.message:String(e)));}}
@@ -87,24 +95,24 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
  async function submit(index?:number){const s=source.current;if(!s||job.current)return;if(!consent||!selectedProfile||!supported||!Number.isSafeInteger(Number(capacity))||Number(capacity)<1){fail(Error('请确认服务、模型上下文窗口和全文发送范围。'));return;}
   if(index===undefined){const version=epoch.current;try{await persist();}catch{return;}if(!mounted.current||source.current!==s||job.current||epoch.current!==version)return;setSaveStatus('等待新路线');setRoute(null);routeRef.current=null;setSelected(null);setAnswers({});answersRef.current={};}
   if(playingRef.current&&index!==undefined&&++playRequests.current>PLAY_REQUEST_LIMIT){stopPlaying();setError(`本次带读已解释 ${PLAY_REQUEST_LIMIT} 处，已暂停；点「继续带读」接着读。`);return;}
-  const id=crypto.randomUUID();job.current={id,profileId,source:s,index};setError('');setStatus(index===undefined?'loading':'explaining');
+  const id=crypto.randomUUID();job.current={id,profileId,source:s,index};setError('');setArrival('');setStatus(index===undefined?'loading':'explaining');
   const request={requestId:id,profileId,context:s.context,consent:true as const},input={request,contextWindowTokens:Number(capacity),...thinking};
   try{unwrap(index===undefined?await window.enlumor.generateSurfingRoute(input):await window.enlumor.explainSurfingStop({...input,request:{...request,stopIndex:index,depth}}));}catch(e){if(mounted.current&&job.current?.id===id){job.current=null;fail(e);}}
  }
  async function ask(text=question){
   const s=source.current;if(!s||!text.trim())return;
   if(!consent||!selectedProfile||!supported||!Number.isSafeInteger(Number(capacity))||Number(capacity)<1){fail(Error('请在阅读范围与服务设置中确认模型窗口和全文发送。'));return;}
-  pause();const id=crypto.randomUUID();job.current={id,profileId,source:s,question:text.trim()};setError('');setStatus('explaining');
+  pause();const id=crypto.randomUUID();job.current={id,profileId,source:s,question:text.trim()};setError('');setArrival('');setStatus('explaining');
   try{unwrap(await window.enlumor.askSurfing({request:{requestId:id,profileId,context:s.context,consent:true,question:text.trim(),pageIndex},contextWindowTokens:Number(capacity),...thinking}));}catch(e){if(mounted.current&&job.current?.id===id){job.current=null;fail(e);}}
  }
  async function choose(index:number,explain=true,auto=false){const r=routeRef.current,s=source.current;if(!r?.stops[index]||!s)return;const keep=auto&&playingRef.current;pause();if(keep){playingRef.current=true;setPlaying(true);}const version=++epoch.current;setSelected(index);queueSave(index);setError('');const block=s.passages.find(p=>p.id===r.stops[index].passageIds[0]);if(!block){fail(Error('SURFING_SOURCE_INVALID'));return;}
   const result=await host.current!.run({type:'show_evidence',pageIndex:block.pageIndex,passageId:block.id});if(!mounted.current||version!==epoch.current)return;if(!result.ok){fail(Error(result.error.message));return;}
   if(explain&&!answersRef.current[index])await submit(index);else setStatus('ready');
  }
- useEffect(()=>{mounted.current=true;takeoverRef.current=interrupt;const flush=async()=>{await persist();if(pendingSave.current)throw Error('SURFING_UNSAVED_PROGRESS');};flushRef.current=flush;
-  const off=window.enlumor.onSurfingText(event=>{const j=job.current;if(!mounted.current||!j||event.requestId!==j.id||source.current!==j.source||profileRef.current!==j.profileId)return;if(event.type==='thinking'){setStepNote('正在思考');return;}if(event.type==='step'){setStepNote(event.note);return;}job.current=null;setStepNote('');if(event.type==='error'){if(event.code?.startsWith('AI_CONTEXT_OVERFLOW')){lowerWindow(event.code);return;}fail(Error(event.code));return;}if(event.type==='answer'){const id=crypto.randomUUID();setConversation(previous=>[...previous,{id,question:event.question,explanation:event.explanation}].slice(-6));if(event.explanation.steps?.length){stopTour(true);void tourTo(id,event.explanation.steps,0,true);}setQuestion(previous=>previous.trim()===event.question?'':previous);}else if(event.type==='route'){routeRevision.current=event.routeRevision;routeRef.current=event.route;setRoute(event.route);setAnswers({});answersRef.current={};setSelected(null);queueSave(null);}else if(event.type==='explanation'){const next={...answersRef.current,[event.stopIndex]:event.explanation};answersRef.current=next;setAnswers(next);queueSave(selectedRef.current??event.stopIndex);}setStatus('ready');});
+ useEffect(()=>{mounted.current=true;takeoverRef.current=interrupt;cancelRef.current=pause;const flush=async()=>{await persist();if(pendingSave.current)throw Error('SURFING_UNSAVED_PROGRESS');};flushRef.current=flush;
+  const off=window.enlumor.onSurfingText(event=>{const j=job.current;if(!mounted.current||!j||event.requestId!==j.id||source.current!==j.source||profileRef.current!==j.profileId)return;if(event.type==='thinking'){setStepNote('正在思考');return;}if(event.type==='step'){setStepNote(event.note);return;}job.current=null;setStepNote('');const away=tookOver.current===j.id;tookOver.current=null;if(event.type==='error'){if(event.code?.startsWith('AI_CONTEXT_OVERFLOW')){lowerWindow(event.code);return;}fail(Error(event.code));return;}if(event.type==='answer'){const id=crypto.randomUUID();setConversation(previous=>[...previous,{id,question:event.question,explanation:event.explanation}].slice(-6));if(event.explanation.steps?.length&&!away){stopTour(true);void tourTo(id,event.explanation.steps,0,true);}setQuestion(previous=>previous.trim()===event.question?'':previous);}else if(event.type==='route'){routeRevision.current=event.routeRevision;routeRef.current=event.route;setRoute(event.route);setAnswers({});answersRef.current={};setSelected(null);queueSave(null);}else if(event.type==='explanation'){const next={...answersRef.current,[event.stopIndex]:event.explanation};answersRef.current=next;setAnswers(next);queueSave(selectedRef.current??event.stopIndex);}if(away&&!(event.type==='explanation'&&event.stopIndex!==selectedRef.current))setArrival(arrivalNotice(event.type,event.type==='answer'&&!!event.explanation.steps?.length));setStatus('ready');});
   const background=()=>{if(window.document.hidden)interrupt();};window.document.addEventListener('visibilitychange',background);const offBackground=window.enlumor.onAppBackground(interrupt);
-  return()=>{if(flushRef.current===flush)flushRef.current=null;if(takeoverRef.current===interrupt)takeoverRef.current=null;mounted.current=false;epoch.current++;job.current=null;off();offBackground();window.document.removeEventListener('visibilitychange',background);host.current?.invalidate();const s=source.current;if(s)void window.enlumor.deactivateSurfing(s.context);};
+  return()=>{if(flushRef.current===flush)flushRef.current=null;if(takeoverRef.current===interrupt)takeoverRef.current=null;if(cancelRef.current===pause)cancelRef.current=null;mounted.current=false;epoch.current++;job.current=null;off();offBackground();window.document.removeEventListener('visibilitychange',background);host.current?.invalidate();const s=source.current;if(s)void window.enlumor.deactivateSurfing(s.context);};
  },[doc.id,reader]);
  useEffect(()=>{if(takeover!==lastTakeover.current){lastTakeover.current=takeover;interrupt();}},[takeover]);
  useEffect(()=>{let active=true;if(settingsOpen){pause();setConversation([]);stopTour(true);setConsent(false);setRoute(null);routeRef.current=null;setAnswers({});setSelected(null);}else void window.enlumor.listAiProfiles().then(reply=>{if(!mounted.current||!active)return;const p=unwrap(reply);setProfiles(p);setProfileId(p.some(x=>x.id===profileRef.current)?profileRef.current:p[0]?.id||'');}).catch(fail);return()=>{active=false;};},[settingsOpen]);
@@ -149,6 +157,7 @@ export function SurfingPanel({document:doc,reader,takeover,takeoverRef,flushRef,
  <p className="surfing-help">任何模型都可以使用：OpenAI 模型精确计数，其他模型按保守估算。窗口取自模型设置（服务商提供或内置资料）；若服务商提示超出上下文，会自动调低并记住。</p>
  {snapshot&&<p className="surfing-coverage">已读取 {snapshot.pageCount} 页 · {snapshot.passages.length} 段 · {snapshot.characterCount} 字符。{snapshot.emptyPages.length?`${snapshot.emptyPages.length} 页没有可提取文字；仅发送其余文字，非完整视觉内容。`:'每页均有文字，仍需核验提取顺序与原文。'}</p>}
  <label className="surfing-consent"><input type="checkbox" aria-label="确认将当前论文提取文字发送给所选服务" checked={consent} disabled={!snapshot||busy} onChange={e=>setConsent(e.target.checked)}/>我确认将《{doc.name}》的全部已提取文字发送给 {selectedProfile?.name||'所选服务'}（{selectedProfile?.endpoint||'尚未选择'}），不包含图像理解。</label></details>
+ {arrival&&<p role="status" aria-label="Surfing 回答提示" className="surfing-arrival">{arrival}</p>}
  {error&&<p role="alert" className="surfing-error">{error} · 可调整配置后重新尝试；不会自动重试。</p>}
  {route&&<div className="surfing-player" aria-label="带着读">
   {playing?<button className="is-playing" onClick={pause}>暂停带读</button>:<button disabled={!consent||busy} onClick={play}>{selected===null?'开始带读':'继续带读'}</button>}

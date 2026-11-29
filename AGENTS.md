@@ -50,8 +50,10 @@ main checkout's copies (`New-Item -ItemType Junction`); both paths are gitignore
   a new module and import it. Many files use a compressed one-line style; do not add to it.
 - `tests/cruise-takeover.test.ts` depends on effect order in `main.tsx`: the reader effect must
   stay first. Add new effects after it.
-- While Surfing waits for an answer, scrolling, clicking, selecting text or leaving the window
-  cancels the request (`notifyCruiseTakeover`). This is a known bug, locked in by tests.
+- While Surfing waits for an answer, the reader's own input (scroll, click, select, leave the window)
+  keeps the request and only stops guided reading and the tour (`src/renderer/surfing-takeover.ts`).
+  Switching or closing a document, the native close flush and the explicit pause button still cancel
+  it, through `surfingCancel` in `main.tsx`, not `surfingInterrupt`. Old Cruise still cancels on blur.
 - E2E specs write screenshots into `evidence/` unless `ENLUMOR_EVIDENCE_DIR` is set. Do not
   commit those changes.
 - Benchmark QR codes must be drawn as one vector path; bitmaps or per-module squares do not
