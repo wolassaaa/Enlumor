@@ -1,5 +1,6 @@
 import { SurfingSessions } from './surfing-sessions';
 import { SurfingRuntime } from './surfing-runtime';
+import { appendSurfingRun } from './surfing-run-log';
 import { measureSurfingInputTokens } from './surfing-token-worker-host';
 import { openEditingWorkspace } from './editing-workspace';
 import { EditingSourceService } from './editing-sources';
@@ -159,6 +160,12 @@ app
       emit: (event) => {
         if (!window.isDestroyed()) window.webContents.send('surfing:text', event);
       },
+      // How each request ran (models, usage, timing, validation), never what was said. Summarise with scripts/surfing-runs.mjs.
+      record: (run) =>
+        appendSurfingRun(path.join(app.getPath('userData'), 'logs', 'surfing-runs.jsonl'), {
+          ...run,
+          app: app.getVersion(),
+        }),
     });
     handle('surfing:progress:get', (context) => surfingRuntime!.getSavedProgress(context));
     handle('surfing:progress:save', (input) => surfingRuntime!.saveProgress(input));

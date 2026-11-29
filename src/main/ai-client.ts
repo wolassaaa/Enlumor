@@ -10,6 +10,7 @@ import {
   type AiProfileInput,
   type AiPrompt,
   type AiTurn,
+  type AiUsage,
 } from '../shared/ai';
 import { profileMaxOutput, type AiModelInfo } from '../shared/ai-models';
 
@@ -30,6 +31,58 @@ export function requestMaxOutput(profile: AiProfileInput): number {
 }
 export function forgetLearnedOutputLimits() {
   learnedOutputLimits.clear();
+  noStreamUsage.clear();
+}
+// OpenAI-compatible services that rejected stream_options; they are asked again without it, and not asked for it later.
+const noStreamUsage = new Set<string>();
+
+const tokenCount = (value: unknown) =>
+  Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : undefined;
+/** Usage in the words of each protocol. Anthropic counts cached input apart from input_tokens; the others include it. */
+export function reportedUsage(profile: AiProfileInput, value: any): AiUsage {
+  switch (profile.protocol) {
+    case 'openai-chat': {
+      const u = value?.usage;
+      return {
+        inputTokens: tokenCount(u?.prompt_tokens),
+        outputTokens: tokenCount(u?.completion_tokens),
+        cachedInputTokens: tokenCount(u?.prompt_cache_hit_tokens ?? u?.prompt_tokens_details?.cached_tokens),
+      };
+    }
+    case 'openai-responses': {
+      const u = value?.response?.usage ?? value?.usage;
+      return {
+        inputTokens: tokenCount(u?.input_tokens),
+        outputTokens: tokenCount(u?.output_tokens),
+        cachedInputTokens: tokenCount(u?.input_tokens_details?.cached_tokens),
+      };
+    }
+    case 'anthropic-messages': {
+      const u = value?.message?.usage ?? value?.usage,
+        input = tokenCount(u?.input_tokens),
+        cached = tokenCount(u?.cache_read_input_tokens);
+      return {
+        inputTokens:
+          input === undefined ? undefined : input + (cached || 0) + (tokenCount(u?.cache_creation_input_tokens) || 0),
+        outputTokens: tokenCount(u?.output_tokens),
+        cachedInputTokens: cached,
+      };
+    }
+    case 'gemini': {
+      const u = value?.usageMetadata;
+      return {
+        inputTokens: tokenCount(u?.promptTokenCount),
+        outputTokens: tokenCount(u?.candidatesTokenCount),
+        cachedInputTokens: tokenCount(u?.cachedContentTokenCount),
+      };
+    }
+    case 'dashscope': {
+      const u = value?.usage;
+      return { inputTokens: tokenCount(u?.input_tokens), outputTokens: tokenCount(u?.output_tokens) };
+    }
+    default:
+      return {};
+  }
 }
 
 const promptCharacters = (p: AiPrompt) =>
@@ -123,6 +176,8 @@ export function buildAiRequest(
         ],
         max_tokens: maxOutput,
         stream,
+        // Ask for the usage block a stream otherwise leaves out; the reader's own parameters still win.
+        ...(stream && !noStreamUsage.has(limitKey(profile)) ? { stream_options: { include_usage: true } } : {}),
         ...profile.parameters,
       };
       break;
@@ -487,6 +542,7 @@ async function httpFailure(response: Response, requested: number): Promise<Error
     await reader.cancel().catch(() => {});
   }
   const text = Buffer.concat(chunks).toString('utf8');
+  if (response.status === 400 && /stream_options/.test(text)) return failure('AI_STREAM_OPTIONS_UNSUPPORTED');
   if (response.status === 429)
     return failure(insufficientBalance.test(text) ? 'AI_INSUFFICIENT_BALANCE' : 'AI_HTTP_429');
   if (outputLimitStated.test(text) || (outputLimit.test(text) && !overflow.test(text))) {
@@ -506,6 +562,8 @@ type GenerateOptions = {
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
   onThinking?: () => void;
+  /** Called once with what the service reported it charged, when it reported anything. */
+  onUsage?: (usage: AiUsage) => void;
   fetch?: typeof fetch;
 };
 export async function generateText(
@@ -521,6 +579,15 @@ export async function generateText(
   try {
     return await generateOnce(profile, prompt, options, requested);
   } catch (error) {
+    // A service that does not know stream_options: ask once more without it, and not again for this service and model.
+    if (
+      error instanceof Error &&
+      error.message === 'AI_STREAM_OPTIONS_UNSUPPORTED' &&
+      !noStreamUsage.has(limitKey(profile))
+    ) {
+      noStreamUsage.add(limitKey(profile));
+      return generateText(profile, prompt, options);
+    }
     // The service named a lower output limit (or none): remember it and ask once more within it. Nothing was streamed yet.
     const code = error instanceof Error ? error.message : '';
     if (!code.startsWith('AI_OUTPUT_LIMIT')) throw error;
@@ -554,7 +621,14 @@ async function generateOnce(
   const signal = options.signal ? AbortSignal.any([options.signal, timer.signal]) : timer.signal;
   let text = '',
     bytes = 0,
-    reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    reader: ReadableStreamDefaultReader<Uint8Array> | undefined,
+    usage: AiUsage | undefined,
+    // An OpenAI-compatible stream reports usage after finish_reason, so it is read on to [DONE]; the answer is complete already.
+    finished = false;
+  const noteUsage = (value: unknown) => {
+    for (const [k, v] of Object.entries(reportedUsage(profile, value)))
+      if (v !== undefined) usage = { ...usage, [k]: v };
+  };
   const emit = (delta: string) => {
     if (!delta) return;
     text += delta;
@@ -602,6 +676,7 @@ async function generateOnce(
       } catch {
         throw failure('AI_INVALID_RESPONSE');
       }
+      noteUsage(value);
       const decoded = decodeObject(profile, value, true);
       if (decoded.thinking) options.onThinking?.();
       let delta = decoded.text;
@@ -610,7 +685,8 @@ async function generateOnce(
         delta = delta.slice(text.length);
       }
       emit(delta);
-      done ||= decoded.done;
+      if (profile.protocol === 'openai-chat') finished ||= decoded.done;
+      else done ||= decoded.done;
     };
     while (!done) {
       const chunk = await reader.read();
@@ -640,14 +716,21 @@ async function generateOnce(
       } catch {
         throw failure('AI_INVALID_RESPONSE');
       }
+      noteUsage(value);
       const decoded = decodeObject(profile, value, false);
       emit(decoded.text);
       done = decoded.done;
     } else if (!done && pending.trim()) frame(pending);
-    if (!done || !text.trim()) throw failure('AI_INCOMPLETE');
+    if (!(done || finished) || !text.trim()) throw failure('AI_INCOMPLETE');
+    if (usage) options.onUsage?.(usage);
     return text;
   } catch (error) {
     if (options.signal?.aborted) throw failure('AI_CANCELLED');
+    // The answer was complete and the service only kept the connection open after it: keep the answer.
+    if (timer.signal.aborted && finished && text.trim()) {
+      if (usage) options.onUsage?.(usage);
+      return text;
+    }
     if (timer.signal.aborted) throw failure('AI_TIMEOUT');
     if (error instanceof Error && /^AI_[A-Z_0-9]+$/.test(error.message)) throw error;
     throw failure('AI_REQUEST_FAILED');

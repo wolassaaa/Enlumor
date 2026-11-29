@@ -22,7 +22,7 @@ export type SurfingRuntimeEvent =
   | Exclude<SurfingRouteEvent, { type: 'route' }>
   | (Extract<SurfingRouteEvent, { type: 'route' }> & { routeRevision: number });
 export type SurfingRuntimePorts = Pick<SurfingSourcePorts, 'verified' | 'extract'> &
-  Pick<SurfingRequestPorts, 'generate' | 'measureInputTokens'> & {
+  Pick<SurfingRequestPorts, 'generate' | 'measureInputTokens' | 'record'> & {
     renderPage?: (
       request: { operation: 'render-page'; source: string; fingerprint: string; pageIndex: number },
       signal: AbortSignal,
@@ -66,6 +66,7 @@ export class SurfingRuntime {
       measureInputTokens: (profile, prompt, signal) => this.ports.measureInputTokens(profile, prompt, signal),
       generate: (profile, prompt, options) => this.ports.generate(profile, prompt, options),
       emit: (event) => this.emit(event),
+      ...(this.ports.record ? { record: (run) => this.ports.record!(run) } : {}),
       ...(this.ports.renderPage
         ? { renderPage: (context, pageIndex, signal) => this.renderPage(context, pageIndex, signal) }
         : {}),
