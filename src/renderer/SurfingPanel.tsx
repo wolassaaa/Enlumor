@@ -55,6 +55,7 @@ import { createSurfingCommandHost } from './surfing-command-host';
 import type { PdfReader } from './pdf-reader';
 import { PageGlyph } from './brand';
 import { arrivalNotice, takeoverEffect } from './surfing-takeover';
+import { tourKeyAction } from './surfing-tour-keys';
 const labels: Record<string, string> = {
   idle: '尚未准备',
   preparing: '准备本地文字中',
@@ -115,6 +116,8 @@ export function SurfingPanel({
       step: number;
       playing: boolean;
       remaining: number | null;
+      /** Whether Space and the arrow keys step the walk (see surfing-tour-keys). */
+      holdsKeys: boolean;
     } | null>(null),
     tourRef = useRef(tour),
     tourTimer = useRef<ReturnType<typeof setInterval> | null>(null),
@@ -268,13 +271,14 @@ export function SurfingPanel({
       setRemaining(null);
     }
   }
-  function stopTour(clear = false) {
+  /** Stops the walk where it is. Only the walk's own pause button keeps the keys; anything else gives them back. */
+  function stopTour(clear = false, keepKeys = false) {
     if (tourTimer.current) clearInterval(tourTimer.current);
     tourTimer.current = null;
     tourEpoch.current++;
     const t = tourRef.current;
     if (!t) return;
-    const next = clear ? null : { ...t, playing: false, remaining: null };
+    const next = clear ? null : { ...t, playing: false, remaining: null, holdsKeys: keepKeys && t.holdsKeys };
     tourRef.current = next;
     if (mounted.current) setTour(next);
   }
@@ -288,7 +292,7 @@ export function SurfingPanel({
     tourTimer.current = null;
     const version = ++tourEpoch.current;
     stopPlaying();
-    const at = { id, steps, step, playing: play, remaining: null };
+    const at = { id, steps, step, playing: play, remaining: null, holdsKeys: true };
     tourRef.current = at;
     setTour(at);
     setArrival('');
@@ -758,11 +762,16 @@ export function SurfingPanel({
         target?.closest('input,textarea,select,button,[contenteditable="true"]')
       )
         return;
-      const next = e.key === ' ' || e.key === 'ArrowRight' ? t.step + 1 : e.key === 'ArrowLeft' ? t.step - 1 : null;
-      if (next === null) return;
+      const action = tourKeyAction(e.key, { step: t.step, count: t.steps.length, holdsKeys: t.holdsKeys });
+      if (action.kind === 'ignore') return;
+      if (action.kind === 'release') {
+        // The walk is over: this key and the next ones belong to the page again.
+        stopTour();
+        return;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (next >= 0 && next < t.steps.length) void tourTo(t.id, t.steps, next, t.playing);
+      void tourTo(t.id, t.steps, action.to, t.playing);
     };
     window.addEventListener('keydown', key, { capture: true });
     return () => window.removeEventListener('keydown', key, { capture: true });
@@ -1038,7 +1047,7 @@ export function SurfingPanel({
                         aria-label={tour.playing ? '暂停带路' : '继续带路'}
                         onClick={() =>
                           tour.playing
-                            ? stopTour()
+                            ? stopTour(false, true)
                             : void tourTo(turn.id, tour.steps, tour.step + 1 < tour.steps.length ? tour.step : 0, true)
                         }
                       >
@@ -1056,7 +1065,7 @@ export function SurfingPanel({
                           ? `${tour.remaining} 秒后下一步`
                           : `第 ${tour.step + 1} / ${tour.steps.length} 步`}
                       </span>
-                      <span className="tour-hint">空格或 → 下一步，← 上一步</span>
+                      {tour.holdsKeys && <span className="tour-hint">空格或 → 下一步，← 上一步</span>}
                     </div>
                   ) : (
                     <button

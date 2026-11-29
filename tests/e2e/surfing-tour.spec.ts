@@ -115,6 +115,15 @@ test('an answer walks the reader through its steps: smooth glides, by itself or 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 200);
     await expect(page.getByRole('button', { name: '继续带路', exact: true })).toBeVisible();
+    // Having taken the page back, the reader's keys are theirs again: ← does not pull the page to an earlier step.
+    await expect(page.locator('.tour-hint')).toHaveCount(0);
+    const current = () =>
+      steps.locator('li').evaluateAll((items) => items.findIndex((li) => li.classList.contains('is-current')));
+    const before = await current();
+    await viewer.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(300);
+    expect(await current()).toBe(before);
     // Opening model settings clears the conversation, and the walk (with its keys) goes with it.
     await page.getByRole('button', { name: '模型设置', exact: true }).click();
     await page.getByRole('button', { name: '关闭设置', exact: true }).click();
