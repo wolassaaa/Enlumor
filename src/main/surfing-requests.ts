@@ -1,5 +1,6 @@
 import type { AiImage, AiProfileInput, AiPrompt, AiTurn } from '../shared/ai';
-import { canSeeImages, profileMaxOutput, withMaxOutput } from '../shared/ai-models';
+import { profileMaxOutput, withMaxOutput } from '../shared/ai-models';
+import { surfingSeesPages } from '../shared/surfing-scope';
 import {
   SURFING_AGENT_MAX_STEPS,
   SURFING_AGENT_MAX_VIEWS,
@@ -230,11 +231,8 @@ export class SurfingRequests {
       )
         this.conversation = { context: { ...input.context }, profileId: input.profileId, turns: [] };
       const routePrompt = buildSurfingRoutePrompt(snapshot);
-      const vision =
-          !!this.ports.renderPage &&
-          canSeeImages(profile) &&
-          profile.protocol !== 'dashscope' &&
-          profile.protocol !== 'spark',
+      // The same rule the consent box describes (shared/surfing-scope).
+      const vision = !!this.ports.renderPage && surfingSeesPages(profile),
         steps = selection || question ? (profile.protocol === 'spark' ? 1 : SURFING_AGENT_MAX_STEPS) : 1;
       const agent = steps > 1 ? ' ' + surfingAgentInstructions(vision) + ' ' : ' ';
       const base = question

@@ -60,7 +60,7 @@ Export annotations to a **separate PDF** while preserving the original. A local 
 ### AI on your terms
 
 - **BYOK:** choose a provider, supply your own key and pay that provider directly.
-- **Bounded context:** Cruise sends the current reading block, not the entire PDF. Optional AI can send this context off-device.
+- **What is sent, stated once:** after you confirm, Surfing sends the paper's extracted text. A model that can see images may also receive the full page images it asks for, at most three per answer; a text-only model receives no images. The PDF file itself is never uploaded. The older Cruise sends only the current reading block.
 - **You stay in control:** pause, cancel or take over reading. Old or cancelled responses are guarded against.
 - **Honest compatibility:** protocol adapters and local test coverage do not imply every provider or model has been tested with real credentials. See the [compatibility matrix](docs/archive/API-COMPATIBILITY.md).
 

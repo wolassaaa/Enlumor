@@ -2,6 +2,7 @@ import type { AiImage, AiTurn } from '../shared/ai';
 import type { SurfingContext } from '../shared/surfing-context';
 import { parseModelJson } from '../shared/surfing-route';
 import type { SurfingExplanation, SurfingTourStep } from './surfing-requests';
+import { SURFING_MAX_PAGE_VIEWS } from '../shared/surfing-scope';
 
 /** What the companion may do before answering: look at a page, read a page's passages, or search the paper.
  * These only read; moving the reader's view stays with the app, which validates the final answer's sources. */
@@ -13,7 +14,7 @@ export type SurfingAgentStep =
   { kind: 'actions'; actions: SurfingAgentAction[] } | { kind: 'final'; explanation: SurfingExplanation };
 export const SURFING_AGENT_MAX_STEPS = 4,
   SURFING_AGENT_MAX_ACTIONS = 3,
-  SURFING_AGENT_MAX_VIEWS = 3;
+  SURFING_AGENT_MAX_VIEWS = SURFING_MAX_PAGE_VIEWS;
 
 export function surfingAgentInstructions(vision: boolean) {
   return (
