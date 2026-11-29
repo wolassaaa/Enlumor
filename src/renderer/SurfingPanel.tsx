@@ -56,6 +56,7 @@ import type { PdfReader } from './pdf-reader';
 import { PageGlyph } from './brand';
 import { arrivalNotice, takeoverEffect } from './surfing-takeover';
 import { tourKeyAction } from './surfing-tour-keys';
+import { surfingSendScope } from '../shared/surfing-scope';
 const labels: Record<string, string> = {
   idle: '尚未准备',
   preparing: '准备本地文字中',
@@ -798,7 +799,7 @@ export function SurfingPanel({
           关闭
         </button>
       </header>
-      <p className="surfing-scope">{doc.name} · 只提取文字，不代表图表或公式视觉理解。准备文档不会发送网络请求。</p>
+      <p className="surfing-scope">{doc.name} · 准备全文只在本机提取文字，不发送网络请求。</p>
       <details className="surfing-setup" open={!route && !consent}>
         <summary>阅读范围与服务设置</summary>
         <div className="surfing-controls">
@@ -847,7 +848,7 @@ export function SurfingPanel({
           <p className="surfing-coverage">
             已读取 {snapshot.pageCount} 页 · {snapshot.passages.length} 段 · {snapshot.characterCount} 字符。
             {snapshot.emptyPages.length
-              ? `${snapshot.emptyPages.length} 页没有可提取文字；仅发送其余文字，非完整视觉内容。`
+              ? `${snapshot.emptyPages.length} 页没有可提取文字（可能是扫描页或整页图）。`
               : '每页均有文字，仍需核验提取顺序与原文。'}
           </p>
         )}
@@ -859,8 +860,9 @@ export function SurfingPanel({
             disabled={!snapshot || busy}
             onChange={(e) => setConsent(e.target.checked)}
           />
-          我确认将《{doc.name}》的全部已提取文字发送给 {selectedProfile?.name || '所选服务'}（
-          {selectedProfile?.endpoint || '尚未选择'}），不包含图像理解。
+          我确认把《{doc.name}》发送给 {selectedProfile?.name || '所选服务'}（{selectedProfile?.endpoint || '尚未选择'}
+          ）。
+          {surfingSendScope(selectedProfile)}
         </label>
       </details>
       {arrival && (

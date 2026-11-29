@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { unwrap } from '../shared/model';
 import type { AiProfileInput, AiProfileView, AiProtocol } from '../shared/ai';
+import { surfingSeesPages } from '../shared/surfing-scope';
 import {
   LEGACY_DEFAULT_MAX_OUTPUT,
   MAX_OUTPUT_LIMIT,
@@ -327,7 +328,12 @@ export function ModelSettings({ close, returnFocus }: { close: () => void; retur
   const windowNote = known
     ? `上下文窗口 ${formatWindow(draft.contextWindowTokens ?? known.tokens)} · ${windowEdited.current ? '手动设置' : known.source === 'service' ? '服务商提供' : known.source === 'catalog' ? '按内置资料' : '未知模型，先按 ' + formatWindow(known.tokens) + '，超出时会自动调低'}`
     : '';
-  const visionNote = draft.model.trim() ? (canSeeImages(draft) ? '能看图' : '只读文字，看不到图表') : '';
+  // Same rule as the Surfing consent box (shared/surfing-scope).
+  const visionNote = draft.model.trim()
+    ? surfingSeesPages(draft)
+      ? '能看图：Surfing 回答时可能发送整页图片'
+      : '只读文字，看不到图表'
+    : '';
   const modelHelp = [
     discovery ||
       (provider === 'deepseek'
