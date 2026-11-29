@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { unwrap } from '../shared/model';
 import type { AiProfileInput, AiProfileView, AiProtocol } from '../shared/ai';
 import { surfingSeesPages } from '../shared/surfing-scope';
+import { aiErrorMessage } from '../shared/ai-error-messages';
 import {
   LEGACY_DEFAULT_MAX_OUTPUT,
   MAX_OUTPUT_LIMIT,
@@ -156,18 +157,7 @@ export function ModelSettings({ close, returnFocus }: { close: () => void; retur
       await fn();
     } catch (e) {
       const raw = e instanceof Error ? e.message : String(e);
-      const hint = raw.includes('AI_INVALID_CONFIG')
-        ? '请检查高级设置中的地址、输出上限和协议参数。'
-        : raw.includes('401') || raw.includes('AI_KEY_REQUIRED')
-          ? '密钥未填写或未通过认证，请检查 API 密钥。'
-          : raw.includes('403')
-            ? '当前密钥没有访问权限，请检查服务商授权。'
-            : raw.includes('404')
-              ? '模型或接口地址未找到，请检查模型 ID 和接口地址。'
-              : raw.includes('TIMEOUT')
-                ? '连接超时，请检查网络或在高级设置中增加超时。'
-                : '操作失败，请检查网络与服务商配置后重试。';
-      setError(hint + '（' + raw + '）');
+      setError(aiErrorMessage(raw, '操作失败，请检查网络与服务商配置后重试。'));
     } finally {
       setBusy(false);
     }

@@ -457,10 +457,17 @@ const outputLimitStated =
   /max_tokens is too large|valid range of max_tokens|maximum allowed number of output tokens|at most \d+ (completion|output) tokens|max_tokens: ?\d+ ?>/i;
 const outputLimit =
   /max_tokens|max_output_tokens|maxOutputTokens|max_completion_tokens|output tokens|completion tokens/i;
+// "Out of money" in the words of OpenAI (429 insufficient_quota), DeepSeek (402 Insufficient Balance) and common relays.
+const insufficientBalance = /insufficient[_ ](quota|balance)|exceeded your current quota|余额不足/i;
 /** Error code for a failed HTTP response. An over-long prompt becomes AI_CONTEXT_OVERFLOW, with the service's real window when it states one;
- * asking for more output than the model allows becomes AI_OUTPUT_LIMIT, with the largest stated limit below what was asked. */
+ * asking for more output than the model allows becomes AI_OUTPUT_LIMIT, with the largest stated limit below what was asked;
+ * an account out of money becomes AI_INSUFFICIENT_BALANCE rather than a rate limit. */
 async function httpFailure(response: Response, requested: number): Promise<Error> {
-  if (![400, 413, 422].includes(response.status) || !response.body) {
+  if (response.status === 402) {
+    await response.body?.cancel();
+    return failure('AI_INSUFFICIENT_BALANCE');
+  }
+  if (![400, 413, 422, 429].includes(response.status) || !response.body) {
     await response.body?.cancel();
     return failure('AI_HTTP_' + response.status);
   }
@@ -480,6 +487,8 @@ async function httpFailure(response: Response, requested: number): Promise<Error
     await reader.cancel().catch(() => {});
   }
   const text = Buffer.concat(chunks).toString('utf8');
+  if (response.status === 429)
+    return failure(insufficientBalance.test(text) ? 'AI_INSUFFICIENT_BALANCE' : 'AI_HTTP_429');
   if (outputLimitStated.test(text) || (outputLimit.test(text) && !overflow.test(text))) {
     const stated = [...text.matchAll(/\d{3,7}/g)].map((m) => Number(m[0])).filter((n) => n >= 256 && n < requested);
     return failure(stated.length ? 'AI_OUTPUT_LIMIT_' + Math.max(...stated) : 'AI_OUTPUT_LIMIT');
