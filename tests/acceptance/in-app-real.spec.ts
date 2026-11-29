@@ -25,8 +25,7 @@ test(`in-app test mode with the real model: ${file}`,async()=>{
   try{
     const page=await app.firstWindow();
     await page.setViewportSize({width:1440,height:900});
-    // Losing focus would cancel the request (known bug, see docs/STATUS.md); keep the run measurable.
-    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].removeAllListeners('blur'));
+    // No blur workaround: losing focus no longer cancels a question in flight.
     const draft={id:'real',name:'真实模型',protocol,endpoint,model:wanted,maxOutputTokens:Number(process.env.ENLUMOR_ACCEPTANCE_MAX_OUTPUT||2048),timeoutMs:120000,parameters:{},credential:{kind:'api-key',apiKey:key}};
     const found:any=await page.evaluate(d=>window.enlumor.discoverAiModels({draft:d as any}),draft);
     const models:{id:string;contextWindow?:number}[]=found.ok?found.value:[];

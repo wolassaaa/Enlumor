@@ -43,3 +43,39 @@ test('an answer walks the reader through its steps: smooth glides, by itself or 
   await expect(page.getByLabel('带路步骤',{exact:true})).toHaveCount(0);await expect(page.getByLabel('带路控制',{exact:true})).toHaveCount(0);
  }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
+
+test('reading while an answer is on its way keeps the request, and the answer waits instead of moving the page',async()=>{
+ let requests=0,release=()=>{};
+ const server=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;requests++;
+  const P=JSON.parse(JSON.parse(raw).messages[1].content).passages,find=(t:string)=>P.find((p:any)=>p.text.includes(t)).id;
+  release=()=>send(res,{text:'Lumen 的代价居中。',passageIds:[find('Figure 1:')],steps:[{text:'先看摘要。',passageId:find('Abstract')},{text:'再看 Table 1。',passageId:find('Tokens per answer')}]});});
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const endpoint='http://127.0.0.1:'+(server.address() as any).port+'/v1';
+ const app=await electron.launch({executablePath:process.env.ENLUMOR_TEST_APP,args:[...(process.env.ENLUMOR_TEST_APP?[]:[root]),'--user-data-dir='+path.join(folder,'profile-wait')],env:{...process.env,ENLUMOR_PYTHON:python}});
+ try{
+  const page=await app.firstWindow();await page.setViewportSize({width:1280,height:800});
+  await page.evaluate(async endpoint=>{await window.enlumor.saveAiProfile({id:'local',name:'Local test',protocol:'openai-chat',endpoint,model:'gpt-4o',maxOutputTokens:1000,timeoutMs:10000,parameters:{}});},endpoint);
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},paper);
+  await page.getByRole('button',{name:'打开 PDF',exact:true}).first().click();await expect(page.locator('.textLayer span').first()).toBeVisible();
+  await page.getByRole('button',{name:'打开 Surfing',exact:true}).click();await page.getByRole('button',{name:'准备本地全文',exact:true}).click();
+  await expect(page.getByLabel('Surfing 状态',{exact:true})).toHaveText('已准备文字');
+  await page.getByLabel('Surfing 模型上下文窗口（tokens）',{exact:true}).fill('128000');await page.getByLabel('确认将当前论文提取文字发送给所选服务',{exact:true}).check();
+  await page.getByLabel('Surfing 随时提问',{exact:true}).fill('Lumen 的代价怎么样？');await page.getByRole('button',{name:'发送问题',exact:true}).click();
+  await expect.poll(()=>requests).toBe(1);const status=page.getByLabel('Surfing 状态',{exact:true});await expect(status).toHaveText('解释中');
+  // The reader keeps reading: scroll, turn a page from the toolbar, select a word, switch to another window.
+  const viewer=page.locator('#viewerContainer'),box=(await viewer.boundingBox())!;
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,200);
+  await page.getByRole('button',{name:'下一页',exact:true}).click();await expect(page.getByLabel('跳转页码',{exact:true})).toHaveValue('2');
+  await page.locator('.page[data-page-number="2"] .textLayer span').first().dblclick();
+  await app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].emit('blur');});
+  await page.waitForTimeout(300);await expect(status).toHaveText('解释中');
+  release();
+  await expect(page.getByLabel('带路步骤',{exact:true}).locator('li')).toHaveCount(2);await expect(status).toHaveText('等待你的选择');
+  await expect(page.getByLabel('Surfing 回答提示',{exact:true})).toContainText('没有自动跳转');
+  // The walk did not start by itself, and the page stays where the reader put it.
+  await expect(page.getByRole('button',{name:'带我走一遍',exact:true})).toBeVisible();await page.waitForTimeout(500);
+  await expect(page.getByLabel('跳转页码',{exact:true})).toHaveValue('2');expect(requests).toBe(1);
+  // Starting the walk by hand clears the notice and goes back to the source.
+  await page.getByRole('button',{name:'带我走一遍',exact:true}).click();await expect(page.getByLabel('Surfing 回答提示',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('跳转页码',{exact:true})).toHaveValue('1');
+ }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
+});

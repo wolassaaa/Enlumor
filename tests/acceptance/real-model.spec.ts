@@ -115,7 +115,8 @@ test('real model benchmark',async()=>{
  const take=(chunk:Buffer)=>{for(const line of chunk.toString().split(/\r?\n/))if(line.includes('Surfing reply rejected'))rejected.push(line.slice(line.indexOf('Surfing reply rejected')+22).replace(/^[: ]+/,'').trim());};app.process().stdout?.on('data',take);app.process().stderr?.on('data',take);
  // Every step note the app sends to the panel is recorded; the panel itself shows only the latest one.
  await app.evaluate(({BrowserWindow})=>{const wc=BrowserWindow.getAllWindows()[0].webContents,send=wc.send.bind(wc);(globalThis as any).surfingSteps=[];wc.send=(channel:string,...args:any[])=>{if(channel==='surfing:text'&&args[0]?.type==='step')(globalThis as any).surfingSteps.push(args[0].note);if(channel==='surfing:text'&&args[0]?.type==='thinking')(globalThis as any).surfingThinking=((globalThis as any).surfingThinking||0)+1;return send(channel,...args);};});
- // Unattended runs: another window taking focus must not count as the reader leaving (the app pauses Surfing on blur).
+ // Unattended runs: another window taking focus must not count as the reader leaving. Blur no longer cancels a
+ // request, but it still pauses guided reading (which keeps sending paid requests), and the guided checks need it running.
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].removeAllListeners('blur'));
  let vision=false;
  try{

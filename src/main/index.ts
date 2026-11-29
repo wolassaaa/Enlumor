@@ -70,7 +70,8 @@ app.whenReady().then(async () => {
   const windowIcon = [path.join(__dirname, '../renderer', iconFile), path.join(__dirname, '../../public', iconFile)].find(file => existsSync(file));
   window = new BrowserWindow({ width: 1360, height: 900, minWidth: 940, minHeight: 640, backgroundColor: '#f5f2ed', title: 'Enlumor', ...(windowIcon ? { icon: windowIcon } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } });
-  window.on('blur',()=>{surfingRuntime?.cancel();cruiseRequests?.cancel();if(!window.webContents.isDestroyed())window.webContents.send('cruise:background');});
+  // Leaving the window stops old Cruise; a Surfing request keeps running (the renderer only stops what moves the page).
+  window.on('blur',()=>{cruiseRequests?.cancel();if(!window.webContents.isDestroyed())window.webContents.send('cruise:background');});
   window.removeMenu();
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());

@@ -432,6 +432,7 @@ summary{cursor:pointer}
 .surfing-answer p{margin:0 0 8px}
 .surfing-answer button{margin:0 8px 8px 0}
 .surfing-error{color:var(--danger);line-height:1.65;background:var(--danger-soft);padding:8px 12px;border-radius:var(--radius)}
+.surfing-arrival{color:var(--accent);line-height:1.65;background:var(--accent-soft);padding:8px 12px;border-radius:var(--radius);font-size:var(--fs-s)}
 .surfing-actions{margin:12px 0}
 .surfing-actions [role=status]{color:var(--muted);font-size:12px}
 .surfing-actions button{min-height:28px;font-size:12px;padding:0 10px}
