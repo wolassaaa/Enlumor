@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
+const evidence = process.env.ENLUMOR_EVIDENCE_DIR || 'evidence/settings-simplify';
 test('simple provider setup defaults model, validates inline, saves and tests current draft', async () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'enlumor-simple-'));
   let calls = 0;
@@ -51,8 +52,8 @@ test('simple provider setup defaults model, validates inline, saves and tests cu
     expect(model).toBe('fixture-two');
     expect(calls).toBe(2);
     await page.getByText('高级设置', { exact: true }).click();
-    mkdirSync('evidence/settings-simplify', { recursive: true });
-    await page.screenshot({ path: 'evidence/settings-simplify/settings.png' });
+    mkdirSync(evidence, { recursive: true });
+    await page.screenshot({ path: path.join(evidence, 'settings.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
@@ -112,7 +113,7 @@ test('failed connection keeps saved credentials and retry uses corrected draft',
     expect(calls).toBe(2);
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.getByText('高级设置', { exact: true }).click();
-    await page.screenshot({ path: 'evidence/settings-simplify/settings-1024.png' });
+    await page.screenshot({ path: path.join(evidence, 'settings-1024.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();

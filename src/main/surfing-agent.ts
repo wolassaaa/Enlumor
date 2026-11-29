@@ -3,6 +3,7 @@ import type { SurfingContext } from '../shared/surfing-context';
 import { parseModelJson } from '../shared/surfing-route';
 import type { SurfingExplanation, SurfingTourStep } from './surfing-requests';
 import { SURFING_MAX_PAGE_VIEWS } from '../shared/surfing-scope';
+import type { SurfingRunAction } from './surfing-run-log';
 
 /** What the companion may do before answering: look at a page, read a page's passages, or search the paper.
  * These only read; moving the reader's view stays with the app, which validates the final answer's sources. */
@@ -171,10 +172,12 @@ export async function runSurfingAgentActions(
   snapshot: SurfingContext,
   renderPage: ((pageIndex: number) => Promise<AiImage>) | undefined,
   viewsLeft: number,
-): Promise<{ turn: AiTurn; views: number; notes: string[] }> {
+): Promise<{ turn: AiTurn; views: number; notes: string[]; records: SurfingRunAction[] }> {
   const parts: string[] = [],
     images: AiImage[] = [],
-    notes: string[] = [];
+    notes: string[] = [],
+    // What was done, for the local run record: never the query or the page text.
+    records: SurfingRunAction[] = [];
   let views = 0;
   for (const a of actions) {
     if (a.type === 'view_page') {
@@ -182,24 +185,30 @@ export async function runSurfingAgentActions(
         parts.push(
           `view_page ${a.pageNumber}: this model cannot see images. Answer from the text and say so if the figure matters.`,
         );
+        records.push({ type: 'view_page', pageNumber: a.pageNumber, skipped: 'text-only' });
         continue;
       }
       if (views >= viewsLeft) {
         parts.push(`view_page ${a.pageNumber}: not available now; use the text instead.`);
+        records.push({ type: 'view_page', pageNumber: a.pageNumber, skipped: 'limit' });
         continue;
       }
       images.push(await renderPage(a.pageNumber - 1));
       views++;
       notes.push(`查看第 ${a.pageNumber} 页`);
       parts.push(`view_page ${a.pageNumber}: the page image is attached.`);
+      records.push({ type: 'view_page', pageNumber: a.pageNumber });
     } else if (a.type === 'read_page') {
       const page = snapshot.passages.filter((p) => p.pageIndex === a.pageNumber - 1);
       let text = page.map(line).join('\n');
-      if (text.length > 6000) text = text.slice(0, 6000) + '\n…';
+      const truncated = text.length > 6000;
+      if (truncated) text = text.slice(0, 6000) + '\n…';
+      records.push({ type: 'read_page', pageNumber: a.pageNumber, ...(truncated ? { truncated } : {}) });
       notes.push(`重读第 ${a.pageNumber} 页`);
       parts.push(`read_page ${a.pageNumber}:\n${text || '(no extracted text on this page)'}`);
     } else {
       const hits = searchSurfingPassages(snapshot, a.query);
+      records.push({ type: 'search', queryLength: a.query.length, cjk: /[㐀-鿿]/.test(a.query), hits: hits.length });
       notes.push(`搜索「${a.query}」`);
       parts.push(`search "${a.query}":\n${hits.map(line).join('\n') || '(no matching passages)'}`);
     }
@@ -212,5 +221,6 @@ export async function runSurfingAgentActions(
     },
     views,
     notes,
+    records,
   };
 }

@@ -242,3 +242,57 @@ for (const protocol of ['openai-chat', 'openai-responses', 'anthropic-messages',
     expect(method).toBe('GET');
     expect(route).toBe(protocol === 'gemini' ? '/v1beta/models' : '/v1/models');
   });
+
+// The usage block an OpenAI-compatible stream sends after finish_reason (M4): it used to be dropped.
+const sse = (...events: unknown[]) =>
+  events.map((e) => 'data: ' + (typeof e === 'string' ? e : JSON.stringify(e)) + '\n\n').join('');
+it('reads the usage an OpenAI-compatible stream reports after finish_reason', async () => {
+  let body: any;
+  const endpoint = await server(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    body = JSON.parse(raw);
+    res.setHeader('content-type', 'text/event-stream');
+    res.end(
+      sse(
+        { choices: [{ delta: { content: 'ok' }, finish_reason: null }] },
+        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+        { choices: [], usage: { prompt_tokens: 1200, completion_tokens: 40, prompt_cache_hit_tokens: 1024 } },
+        '[DONE]',
+      ),
+    );
+  });
+  let usage;
+  expect(await generateText(profile('openai-chat', endpoint), prompt, { onUsage: (u) => (usage = u) })).toBe('ok');
+  expect(body.stream_options).toEqual({ include_usage: true });
+  expect(usage).toEqual({ inputTokens: 1200, outputTokens: 40, cachedInputTokens: 1024 });
+});
+it('keeps a complete answer when the service leaves the stream open after it', async () => {
+  const endpoint = await server((_req, res) => {
+    res.setHeader('content-type', 'text/event-stream');
+    res.write(sse({ choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] }));
+    // no usage, no [DONE], connection left open
+  });
+  expect(await generateText({ ...profile('openai-chat', endpoint), timeoutMs: 300 }, prompt)).toBe('done');
+});
+it('asks again without stream_options when a service rejects it, and remembers', async () => {
+  const bodies: any[] = [];
+  const endpoint = await server(async (req, res) => {
+    let raw = '';
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw);
+    bodies.push(body);
+    if (body.stream_options) {
+      res.statusCode = 400;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ error: { message: 'Unrecognized request argument supplied: stream_options' } }));
+      return;
+    }
+    res.setHeader('content-type', 'text/event-stream');
+    res.end(sse({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }, '[DONE]'));
+  });
+  const strict = { ...profile('openai-chat', endpoint), model: 'strict-model' };
+  expect(await generateText(strict, prompt)).toBe('ok');
+  expect(await generateText(strict, prompt)).toBe('ok');
+  expect(bodies.map((b) => !!b.stream_options)).toEqual([true, false, false]);
+});
