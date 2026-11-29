@@ -33,6 +33,11 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run format:check
+
+      # Warnings are reported, not fatal; only rules set to "error" in .oxlintrc.json fail the build.
+      - run: npm run lint
+
       - run: npm run typecheck
 
       - run: npm test

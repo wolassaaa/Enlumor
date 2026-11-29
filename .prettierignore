@@ -1,0 +1,17 @@
+# Only code and styles are formatted. Docs, data and generated files are left as written.
+*.md
+*.json
+*.html
+*.yml
+*.yaml
+dist/
+release/
+evidence/
+docs/
+public/
+python/
+.cache/
+.venv/
+tests/e2e/fixtures/
+tests/python/
+test-results/
