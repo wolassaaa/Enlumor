@@ -99,7 +99,8 @@ test('failed connection keeps saved credentials and retry uses corrected draft',
     expect(calls).toBe(0);
     await page.getByLabel('模型 ID', { exact: true }).fill('fixture');
     await page.getByRole('button', { name: '保存并测试', exact: true }).click();
-    await expect(page.locator('.ai-settings [role="alert"]')).toContainText('密钥未填写或未通过认证');
+    await expect(page.locator('.ai-settings [role="alert"]')).toContainText('密钥不对或没有权限');
+    await expect(page.locator('.ai-settings [role="alert"]')).toContainText('AI_HTTP_401');
     await expect(page.getByText('配置已保存；连接测试未通过，可修改后重试', { exact: true })).toBeVisible();
     await expect(page.getByLabel('API 密钥', { exact: true })).toHaveValue('');
     expect(authorized).toBe(true);
