@@ -6,7 +6,6 @@ import { aiErrorMessage } from '../shared/ai-error-messages';
 import {
   LEGACY_DEFAULT_MAX_OUTPUT,
   MAX_OUTPUT_LIMIT,
-  canSeeImages,
   knownMaxOutput,
   pickDefaultModel,
   resolveContextWindow,
