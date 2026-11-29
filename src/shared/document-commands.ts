@@ -9,13 +9,23 @@ export type DocumentCommand =
   | { type: 'clear_focus' }
   | { type: 'pause' };
 export type CommandRequest = { requestId: string; context: CommandContext; command: DocumentCommand };
-export type CommandErrorCode = 'COMMAND_INVALID' | 'COMMAND_STALE' | 'COMMAND_CANCELED' | 'PAGE_OUT_OF_RANGE' | 'EVIDENCE_NOT_FOUND' | 'COMMAND_FAILED';
+export type CommandErrorCode =
+  | 'COMMAND_INVALID'
+  | 'COMMAND_STALE'
+  | 'COMMAND_CANCELED'
+  | 'PAGE_OUT_OF_RANGE'
+  | 'EVIDENCE_NOT_FOUND'
+  | 'COMMAND_FAILED';
 export type CommandResult =
-  | { requestId: string; ok: true; result:
-      | { kind: 'page'; blocks: CruiseBlock[] }
-      | { kind: 'navigated'; pageIndex: number }
-      | { kind: 'focused'; passageId: string; pageIndex: number }
-      | { kind: 'cleared' | 'paused' } }
+  | {
+      requestId: string;
+      ok: true;
+      result:
+        | { kind: 'page'; blocks: CruiseBlock[] }
+        | { kind: 'navigated'; pageIndex: number }
+        | { kind: 'focused'; passageId: string; pageIndex: number }
+        | { kind: 'cleared' | 'paused' };
+    }
   | { requestId: string; ok: false; error: { code: CommandErrorCode; message: string } };
 export type DocumentCommandPorts = {
   getContext(): CommandContext | null;
