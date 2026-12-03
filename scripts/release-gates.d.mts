@@ -6,6 +6,7 @@ export interface GateResult {
   attempts: number;
   ms: number;
   errors: string[];
+  flaky?: string[];
 }
 export interface ReleaseDecision {
   release: boolean;
@@ -18,9 +19,10 @@ export const RETRY_GATES: string[];
 export function runGate(
   name: string,
   kind: GateKind,
-  fn: (attempt: number) => void,
+  fn: (attempt: number) => void | { flaky?: string[] },
   options?: { attempts?: number; log?: (line: string) => void },
 ): GateResult;
 export function parseWaivers(value?: string): string[];
 export function decideRelease(results: GateResult[], waived?: string[]): ReleaseDecision;
 export function formatDecision(decision: ReleaseDecision, results: GateResult[]): string;
+export function flakyTests(report: unknown): string[];

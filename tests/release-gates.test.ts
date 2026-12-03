@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RETRY_ATTEMPTS,
   decideRelease,
+  flakyTests,
   formatDecision,
   parseWaivers,
   runGate,
@@ -39,6 +40,22 @@ describe('release gates', () => {
     const decision = decideRelease(results, parseWaivers('e2e-timing'));
     expect(decision).toMatchObject({ release: true, blocking: [], waived: ['e2e-timing'] });
     expect(formatDecision(decision, results)).toContain('WAIVED by the owner: e2e-timing');
+  });
+  it('a functional test that passed only on its retry is listed, and does not block', () => {
+    const report = {
+      suites: [
+        {
+          specs: [{ file: 'cruise.spec.ts', line: 379, title: 'late reply', tests: [{ status: 'flaky' }] }],
+          suites: [{ specs: [{ file: 'a.spec.ts', line: 1, title: 'fine', tests: [{ status: 'expected' }] }] }],
+        },
+      ],
+    };
+    const r = runGate('e2e', 'must', () => ({ flaky: flakyTests(report) }), quiet);
+    expect(r).toMatchObject({ passed: true, attempts: 1, flaky: ['cruise.spec.ts:379 late reply'] });
+    const decision = decideRelease([r]);
+    expect(decision).toMatchObject({ release: true, unstable: ['e2e (1 flaky)'] });
+    expect(formatDecision(decision, [r])).toContain('flaky in e2e: cruise.spec.ts:379 late reply');
+    expect(flakyTests(undefined)).toEqual([]);
   });
   it('a must gate cannot be waived, and an unknown waiver stops the release before it starts', () => {
     expect(() => parseWaivers('e2e')).toThrow(/Only retry gates/);

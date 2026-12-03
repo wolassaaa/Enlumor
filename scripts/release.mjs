@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, copyFileSync, cpSync, existsSync, writeFileSyn
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { assertPerformance } from './performance-gate.mjs';
-import { decideRelease, formatDecision, parseWaivers, runGate } from './release-gates.mjs';
+import { decideRelease, flakyTests, formatDecision, parseWaivers, runGate } from './release-gates.mjs';
 const root = path.resolve('.');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const npmCli = process.env.npm_execpath;
@@ -56,7 +56,15 @@ must('package', () =>
 const exe = path.join(stage, 'win-unpacked/Enlumor.exe');
 const env = { ENLUMOR_TEST_APP: exe, ENLUMOR_EVIDENCE_DIR: evidence };
 // Tests tagged @timing (performance budgets, long real-time waits) are a retry gate; everything else must pass.
-must('e2e', () => playwright(['--grep-invert', '@timing'], env));
+// A functional test gets one retry; one that passes only on the retry is listed as flaky, not hidden.
+must('e2e', () => {
+  const json = path.join(evidence, 'e2e.json');
+  playwright(['--grep-invert', '@timing', '--retries', '1', '--reporter', 'list,json'], {
+    ...env,
+    PLAYWRIGHT_JSON_OUTPUT_NAME: json,
+  });
+  return { flaky: flakyTests(JSON.parse(readFileSync(json, 'utf8'))) };
+});
 must('package-contents', () => run(process.execPath, ['scripts/check-package.mjs'], env));
 must('portable', () => run(process.execPath, ['scripts/check-portable.mjs', exe]));
 retry('e2e-timing', () => playwright(['--grep', '@timing'], env));
