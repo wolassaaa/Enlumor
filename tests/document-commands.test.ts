@@ -11,10 +11,10 @@ import { PdfReader } from '../src/renderer/pdf-reader';
 import { createReaderCommandHost } from '../src/renderer/document-command-reader';
 import { runDocumentCommand } from '../src/renderer/reading-commands';
 import type { CommandContext, DocumentCommand, DocumentCommandPorts } from '../src/shared/document-commands';
-import type { CruiseBlock } from '../src/shared/cruise';
+import type { PassageBlock } from '../src/shared/passage';
 
 const context: CommandContext = { documentId: 'doc', fingerprint: 'a'.repeat(64), revision: 3 };
-const block: CruiseBlock = {
+const block: PassageBlock = {
   id: 'passage-1',
   documentId: 'doc',
   fingerprint: 'a'.repeat(64),
@@ -228,7 +228,7 @@ describe('validated document command executor', () => {
       { type: 'show_evidence', pageIndex: 0, passageId: 'passage-1' },
     ] as const) {
       const h = host();
-      h.ports.readPage = async () => blocks as CruiseBlock[];
+      h.ports.readPage = async () => blocks as PassageBlock[];
       await failure(request(command), 'COMMAND_FAILED', h);
       expect(h.effects).toEqual([]);
     }
@@ -244,7 +244,7 @@ describe('validated document command executor', () => {
   it.each(['revision', 'abort'] as const)('blocks delayed read completion after %s changes', async (change) => {
     const h = host(),
       controller = new AbortController(),
-      pending = deferred<CruiseBlock[]>();
+      pending = deferred<PassageBlock[]>();
     h.ports.readPage = () => pending.promise;
     const result = execute(
       request({ type: 'show_evidence', pageIndex: 0, passageId: 'passage-1' }),
@@ -305,10 +305,10 @@ describe('validated document command executor', () => {
   );
   it('snapshots caller input and output geometry across awaits', async () => {
     const h = host(),
-      pending = deferred<CruiseBlock[]>(),
+      pending = deferred<PassageBlock[]>(),
       input = request({ type: 'show_evidence', pageIndex: 0, passageId: 'passage-1' });
     h.ports.readPage = () => pending.promise;
-    let focused: CruiseBlock | undefined;
+    let focused: PassageBlock | undefined;
     h.ports.focus = async (value) => {
       focused = value;
     };
@@ -414,7 +414,7 @@ describe('validated document command executor', () => {
   it.each(['abort', 'revision'] as const)('reports %s rather than a late read rejection', async (change) => {
     const h = host(),
       controller = new AbortController(),
-      pending = deferred<CruiseBlock[]>();
+      pending = deferred<PassageBlock[]>();
     h.ports.readPage = () => pending.promise;
     const result = execute(request({ type: 'read_page', pageIndex: 0 }), h, controller.signal);
     if (change === 'abort') controller.abort();
@@ -511,7 +511,7 @@ it.each(['clear', 'source', 'guard'])(
     const pending = h.reader.focus(sourceMark(), () => current);
     expect(h.reader.flash?.quote).toBe('Original text');
     expect(h.frames).toHaveLength(1);
-    if (change === 'clear') h.reader.clearCruiseFocus();
+    if (change === 'clear') h.reader.clearPassageFocus();
     if (change === 'source') {
       h.reader.generation++;
       h.reader.active = { ...h.reader.active, id: 'new' };

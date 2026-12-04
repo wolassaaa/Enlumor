@@ -1,4 +1,4 @@
-import type { CruiseBlock } from './cruise';
+import type { PassageBlock } from './passage';
 import { AI_MAX_PROMPT_CHARACTERS } from './ai';
 import type { CommandContext } from './document-commands';
 /** Sanity bound on one assembled prompt. Extraction admits 160k quote characters in up to 5,000 passages;
@@ -8,7 +8,7 @@ export const SURFING_MAX_PROMPT_CHARACTERS = AI_MAX_PROMPT_CHARACTERS;
 export type SurfingContext = {
   context: CommandContext;
   pageCount: number;
-  passages: CruiseBlock[];
+  passages: PassageBlock[];
   emptyPages: number[];
   characterCount: number;
   coverage: 'all-pages-have-text' | 'partial-text';
@@ -16,7 +16,7 @@ export type SurfingContext = {
 export type SurfingContextInput = {
   context: CommandContext;
   pageCount: number;
-  readPage: (pageIndex: number) => Promise<CruiseBlock[]>;
+  readPage: (pageIndex: number) => Promise<PassageBlock[]>;
   getContext: () => CommandContext | null;
   signal: AbortSignal;
   maxCharacters: number;
@@ -69,7 +69,7 @@ export async function prepareSurfingContext(input: SurfingContextInput): Promise
     )
       fail('SURFING_STALE');
   };
-  const passages: CruiseBlock[] = [],
+  const passages: PassageBlock[] = [],
     emptyPages: number[] = [],
     ids = new Set<string>();
   let characterCount = 0;

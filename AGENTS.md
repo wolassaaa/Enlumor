@@ -37,23 +37,24 @@ main checkout's copies (`New-Item -ItemType Junction`); both paths are gitignore
 - Only one Electron instance at a time on this machine. Two agents running e2e or acceptance
   at once fight over focus and spoil the measurements.
 - Never use bare `git stash`; other sessions share the stash. Use a WIP commit instead.
-- Product decisions (what Surfing is for, hiding Cruise, which providers to keep) belong to
+- Product decisions (what Surfing is for, which features to cut, which providers to keep) belong to
   the owner. Write the options down; do not decide them in code.
 
 ## Things that will mislead you
 
-- **Surfing and Cruise swapped roles.** The v0.5.1 product plan describes Surfing as "start
-  reading without a question"; the code's Surfing is question answering, and "new Cruise" was
-  later defined as the same thing. The old block-by-block Cruise is judged the wrong direction
-  but still ships. Read STATUS.md, not the product plan, for who does what.
+- **Old Cruise is gone (2026-12-05).** The v0.5.1 product plan describes Surfing as "start
+  reading without a question" and Cruise as block-by-block reading. The code's Surfing is
+  question answering, and the old Cruise was removed. Older docs still mention Cruise; the
+  `CRUISE_*` error codes in `pdf-reader.ts` and `passage-blocks.ts` are only names. Read
+  STATUS.md, not the product plan, for who does what.
 - **`src/renderer/main.tsx` is large** (one `App` with dozens of `useState`). Put new logic in
   a new module and import it. Many files use a compressed one-line style; do not add to it.
-- `tests/cruise-takeover.test.ts` depends on effect order in `main.tsx`: the reader effect must
+- `tests/reader-takeover.test.ts` depends on effect order in `main.tsx`: the reader effect must
   stay first. Add new effects after it.
 - While Surfing waits for an answer, the reader's own input (scroll, click, select, leave the window)
   keeps the request and only stops guided reading and the tour (`src/renderer/surfing-takeover.ts`).
   Switching or closing a document, the native close flush and the explicit pause button still cancel
-  it, through `surfingCancel` in `main.tsx`, not `surfingInterrupt`. Old Cruise still cancels on blur.
+  it, through `surfingCancel` in `main.tsx`, not `surfingInterrupt`.
 - E2E specs write screenshots into `evidence/` unless `ENLUMOR_EVIDENCE_DIR` is set. Do not
   commit those changes.
 - Benchmark QR codes must be drawn as one vector path; bitmaps or per-module squares do not

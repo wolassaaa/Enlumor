@@ -1,7 +1,7 @@
 import type { CommandContext } from '../shared/document-commands';
 import type { SurfingContext } from '../shared/surfing-context';
 import { prepareSurfingContext } from '../shared/surfing-context';
-import type { CruiseBlock } from '../shared/cruise';
+import type { PassageBlock } from '../shared/passage';
 export type SurfingSourcePorts = {
   getContext: () => CommandContext | null;
   verified: (documentId: string) => { id: string; path: string; fingerprint: string; pageCount: number };
@@ -65,12 +65,12 @@ export function createSurfingSourceLoader(ports: SurfingSourcePorts) {
       raw.pages.length !== doc.pageCount
     )
       return invalid();
-    const pages: CruiseBlock[][] = [];
+    const pages: PassageBlock[][] = [];
     for (const [index, page] of Array.from(raw.pages).entries()) {
       if (!record(page)) return invalid();
       exact(page, ['pageIndex', 'passages']);
       if (page.pageIndex !== index || !Array.isArray(page.passages)) return invalid();
-      const passages: CruiseBlock[] = [];
+      const passages: PassageBlock[] = [];
       for (const b of Array.from(page.passages)) {
         if (!record(b)) return invalid();
         exact(b, ['id', 'quote', 'quads']);

@@ -21,7 +21,6 @@ export type AiProfileView = Omit<AiProfileInput, 'credential'> & {
   credentialStorage: 'encrypted' | 'session' | 'none';
   verification: 'configured' | 'contract-tested' | 'live-tested';
 };
-export type AiTextEvent = { requestId: string; type: 'delta' | 'done' | 'error'; text?: string; code?: string };
 export type AiImage = { mediaType: 'image/jpeg' | 'image/png'; data: string };
 /** Later turns of one request: the model's previous step, then what the app returns to it (text and optional page images). */
 export type AiTurn = { role: 'assistant' | 'user'; text: string; images?: AiImage[] };

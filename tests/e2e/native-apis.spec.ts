@@ -3,18 +3,12 @@ import { createServer } from 'node:http';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
 import { wsFixture } from '../helpers/ws-fixture';
 const root = path.resolve('.'),
   folder = mkdtempSync(path.join(tmpdir(), 'enlumor-native-')),
-  python = path.join(root, '.venv/Scripts/python.exe'),
-  source = path.join(folder, 'Native protocol source.pdf');
-execFileSync(python, [
-  '-c',
-  `import pymupdf as f;d=f.open()\nfor n in range(2):\n p=d.new_page();p.insert_text((48,72),'Evidence page '+str(n+1),fontsize=16)\nd.save(${JSON.stringify(source)})`,
-]);
+  python = path.join(root, '.venv/Scripts/python.exe');
 for (const protocol of ['dashscope', 'spark'] as const)
-  test(`${protocol} native configuration and actual Cruise explanation use shared controls`, async () => {
+  test(`${protocol} native configuration saves and passes the connection test`, async () => {
     let received: any;
     const ws =
       protocol === 'spark'
@@ -83,6 +77,7 @@ for (const protocol of ['dashscope', 'spark'] as const)
       expect(JSON.stringify(profiles)).not.toContain('fixture-key');
       await page.getByRole('button', { name: '测试连接', exact: true }).click();
       await expect(page.getByText('连接测试成功', { exact: true })).toBeVisible();
+      expect(received).toBeDefined();
       if (protocol === 'spark') {
         await expect(page.getByLabel('Spark APISecret', { exact: true })).toHaveValue('');
         const evidence = process.env.ENLUMOR_EVIDENCE_DIR || 'evidence/native-apis';
@@ -90,18 +85,6 @@ for (const protocol of ['dashscope', 'spark'] as const)
         await page.screenshot({ path: path.join(evidence, 'spark-settings.png') });
       }
       await page.keyboard.press('Escape');
-      await app.evaluate(({ dialog }, source) => {
-        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] });
-      }, source);
-      await page.getByRole('button', { name: '打开 PDF', exact: true }).first().click();
-      await expect(page.locator('.textLayer span').first()).toBeVisible();
-      await page.getByRole('button', { name: '打开 Cruise', exact: true }).click();
-      await page.getByRole('button', { name: '开始 Cruise', exact: true }).click();
-      await expect(page.getByLabel('Cruise 解释', { exact: true })).toContainText('Native fixture explanation');
-      await expect(page.getByLabel('Cruise 保存状态', { exact: true })).toHaveText('已保存');
-      const body = protocol === 'spark' ? received.payload.message.text : received.input.messages;
-      expect(JSON.stringify(body)).toContain('Evidence page 1');
-      expect(JSON.stringify(body)).not.toContain('Evidence page 2');
     } finally {
       await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       await ws?.close();

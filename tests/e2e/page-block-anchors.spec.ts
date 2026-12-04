@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 const root = path.resolve('.'),
-  folder = mkdtempSync(path.join(tmpdir(), 'enlumor-cruise-block-')),
+  folder = mkdtempSync(path.join(tmpdir(), 'enlumor-page-block-')),
   python = path.join(root, '.venv/Scripts/python.exe'),
   source = path.join(folder, '阅读块.pdf');
 execFileSync(python, [
@@ -41,11 +41,11 @@ for (const displayScale of [1.5, 2])
         const input = page.getByLabel('跳转页码', { exact: true });
         await input.fill(String(n));
         await input.press('Enter');
-        await expect(page.locator('.cruise-block-list')).toHaveCount(0);
+        await expect(page.locator('.page-block-list')).toHaveCount(0);
         await page.getByRole('button', { name: '适页', exact: true }).click();
         await expect(page.locator(`.page[data-page-number="${n}"] .textLayer span`).first()).toBeVisible();
         await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click({ timeout: 2500 });
-        await expect(page.locator('.cruise-block-list [data-block-id]')).toHaveCount(2);
+        await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(2);
         await expect(page.getByRole('button', { name: '定位阅读块 2', exact: true })).toContainText('right context');
         await page.getByRole('button', { name: '定位阅读块 2', exact: true }).click();
         await expect(page.locator('.flash')).toHaveCount(2);
@@ -69,8 +69,8 @@ for (const displayScale of [1.5, 2])
       await input.fill('5');
       await input.press('Enter');
       await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
-      await expect(page.locator('.cruise-block-list')).toContainText('当前页没有可用阅读块');
-      await expect(page.locator('.cruise-block-list [data-block-id]')).toHaveCount(0);
+      await expect(page.locator('.page-block-list')).toContainText('当前页没有可用阅读块');
+      await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(0);
       const evidence = process.env.ENLUMOR_EVIDENCE_DIR || 'evidence/cruise-blocks';
       mkdirSync(evidence, { recursive: true });
       await page.screenshot({ path: path.join(evidence, 'scan-blocks.png') });

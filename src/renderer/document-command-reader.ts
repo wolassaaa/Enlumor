@@ -17,7 +17,7 @@ export function createReaderCommandHost(getReader: () => PdfReader | null, getDo
     revision++;
     cancellation.abort();
     cancellation = new AbortController();
-    getReader()?.clearCruiseFocus();
+    getReader()?.clearPassageFocus();
   }
   const ports: DocumentCommandPorts = {
     getContext: () => (getReader() ? getContext() : null),
@@ -31,10 +31,10 @@ export function createReaderCommandHost(getReader: () => PdfReader | null, getDo
       if (isCurrent()) getReader()?.go(pageIndex + 1, isCurrent);
     },
     focus: async (block, isCurrent) => {
-      if (isCurrent()) await getReader()?.locateCruiseBlock(block, isCurrent);
+      if (isCurrent()) await getReader()?.locatePassageBlock(block, isCurrent);
     },
     clearFocus: () => {
-      getReader()?.clearCruiseFocus();
+      getReader()?.clearPassageFocus();
     },
     pause: invalidate,
   };

@@ -5,8 +5,8 @@ type DisplayMark = Omit<Annotation, 'author'> & {
   visible?: boolean;
 };
 import { EraserTool } from './eraser-tool';
-import { buildPageBlocks, type TextSpan } from './cruise-blocks';
-import type { CruiseBlock } from '../shared/cruise';
+import { buildPageBlocks, type TextSpan } from './passage-blocks';
+import type { PassageBlock } from '../shared/passage';
 import { paintDrawing, type DrawingMode } from './drawing-svg';
 import { LineTool, type DrawnLine } from './line-tool';
 import { drawPageThumbnail } from './thumbnail-render';
@@ -47,7 +47,7 @@ export class PdfReader {
   private lineTool: LineTool;
   private eraser: EraserTool;
   private outlineTargets = new Map<string, string | any[]>();
-  private blockCache = new Map<number, CruiseBlock[]>();
+  private blockCache = new Map<number, PassageBlock[]>();
   constructor(
     readonly container: HTMLDivElement,
     onState: (state: ReadingState) => void,
@@ -282,7 +282,7 @@ export class PdfReader {
       page.cleanup();
     }
   }
-  async readPageBlocks(pageIndex: number): Promise<CruiseBlock[]> {
+  async readPageBlocks(pageIndex: number): Promise<PassageBlock[]> {
     const document = this.active,
       pdf = this.viewer.pdfDocument,
       generation = this.generation;
@@ -301,7 +301,7 @@ export class PdfReader {
     if (this.blockCache.size > 6) this.blockCache.delete(this.blockCache.keys().next().value!);
     return structuredClone(blocks);
   }
-  clearCruiseFocus() {
+  clearPassageFocus() {
     this.glide?.();
     this.cancelZoom();
     this.focusEpoch = (this.focusEpoch || 0) + 1;
@@ -311,7 +311,7 @@ export class PdfReader {
     if (hadFlash) this.paint();
   }
   /** smooth: glide there (Surfing taking the reader somewhere); otherwise the jump is immediate, as reader-initiated jumps are. */
-  locateCruiseBlock(block: CruiseBlock, isCurrent: () => boolean = () => true, smooth = false) {
+  locatePassageBlock(block: PassageBlock, isCurrent: () => boolean = () => true, smooth = false) {
     if (!isCurrent()) return Promise.resolve();
     if (
       !this.active ||

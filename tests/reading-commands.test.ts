@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { initialCruise, cruiseReducer, type CruiseBlock } from '../src/shared/cruise';
+import type { PassageBlock } from '../src/shared/passage';
 vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
   EventBus: class {},
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-const block: CruiseBlock = {
+const block: PassageBlock = {
   id: 'b1',
   documentId: 'doc',
   fingerprint: 'f',
@@ -37,13 +37,13 @@ function harness() {
     go: () => locations++,
     paint: () => {},
   });
-  let state = cruiseReducer(initialCruise(), { type: 'loaded', blocks: [block], index: 0 });
+  let state = { status: 'playing' };
   const ports = {
-    showEvidence: (b: CruiseBlock) => r.locateCruiseBlock(b),
-    clearFocus: () => r.clearCruiseFocus(),
+    showEvidence: (b: PassageBlock) => r.locatePassageBlock(b),
+    clearFocus: () => r.clearPassageFocus(),
     pause: () => {
       pauses++;
-      state = cruiseReducer(state, { type: 'pause', reason: 'manual' });
+      state = { status: 'paused' };
     },
   };
   const execute = (command: any) => {
@@ -67,7 +67,7 @@ it('show_evidence uses reader locate once; clear and pause are local and retain 
   expect(h.snapshot().locations).toBe(1);
   expect(h.r.flash).toMatchObject({ id: 'b1', quote: 'original' });
   h.execute({ type: 'pause_session' });
-  expect(h.snapshot()).toMatchObject({ pauses: 1, state: { status: 'paused', requestId: null } });
+  expect(h.snapshot()).toMatchObject({ pauses: 1, state: { status: 'paused' } });
   h.execute({ type: 'clear_focus' });
   expect(h.r.flash).toBeUndefined();
   expect(h.r.marks).toEqual([{ id: 'keep', note: 'User annotation' }]);
@@ -98,7 +98,7 @@ it.each(['document', 'fingerprint', 'not-ready', 'missing-pdf', 'invalid-page', 
 );
 
 it.each(['not-ready', 'missing-pdf', 'invalid-page', 'invalid-geometry'])(
-  'locateCruiseBlock rejects %s before focus even without dispatcher',
+  'locatePassageBlock rejects %s before focus even without dispatcher',
   (change) => {
     const h = harness();
     const b = structuredClone(block);
@@ -106,7 +106,7 @@ it.each(['not-ready', 'missing-pdf', 'invalid-page', 'invalid-geometry'])(
     if (change === 'missing-pdf') h.r.viewer.pdfDocument = null;
     if (change === 'invalid-page') b.pageIndex = 2;
     if (change === 'invalid-geometry') b.quads = [[1, 2]];
-    expect(() => h.r.locateCruiseBlock(b)).toThrow();
+    expect(() => h.r.locatePassageBlock(b)).toThrow();
     expect(h.snapshot().locations).toBe(0);
   },
 );

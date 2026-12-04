@@ -27,10 +27,10 @@ function setup() {
     go: (page: number, current: () => boolean) => {
       if (current()) effects.push(['go', page]);
     },
-    locateCruiseBlock: async (b: any, current: () => boolean) => {
+    locatePassageBlock: async (b: any, current: () => boolean) => {
       if (current()) effects.push(['focus', b.id]);
     },
-    clearCruiseFocus: () => effects.push(['clear']),
+    clearPassageFocus: () => effects.push(['clear']),
   };
   return {
     effects,
@@ -93,7 +93,7 @@ describe('Surfing trusted-snapshot command adapter', () => {
   it('cancels the actual pending focus when user takes over', async () => {
     const h = setup();
     let release!: () => void;
-    h.reader.locateCruiseBlock = (_b, current) =>
+    h.reader.locatePassageBlock = (_b, current) =>
       new Promise((resolve) => {
         release = () => {
           if (current()) h.effects.push(['late-focus']);
@@ -110,7 +110,7 @@ describe('Surfing trusted-snapshot command adapter', () => {
   it('snapshot replacement invalidates already scheduled viewport effects', async () => {
     const h = setup();
     let release!: () => void;
-    h.reader.locateCruiseBlock = (_b, current) =>
+    h.reader.locatePassageBlock = (_b, current) =>
       new Promise((resolve) => {
         release = () => {
           if (current()) h.effects.push(['late-focus']);
@@ -144,7 +144,7 @@ it.each(['go_to_page', 'show_evidence'] as const)('new %s intent preempts a pend
   const h = setup();
   let release!: () => void;
   let calls = 0;
-  h.reader.locateCruiseBlock = (b, current) => {
+  h.reader.locatePassageBlock = (b, current) => {
     calls++;
     if (calls === 1)
       return new Promise((resolve) => {

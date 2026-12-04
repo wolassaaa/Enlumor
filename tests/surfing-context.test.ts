@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { prepareSurfingContext } from '../src/shared/surfing-context';
-import type { CruiseBlock } from '../src/shared/cruise';
+import type { PassageBlock } from '../src/shared/passage';
 const context = { documentId: 'doc', fingerprint: 'hash', revision: 1 };
-const block = (pageIndex = 0): CruiseBlock => ({
+const block = (pageIndex = 0): PassageBlock => ({
   id: `p${pageIndex}`,
   documentId: 'doc',
   fingerprint: 'hash',

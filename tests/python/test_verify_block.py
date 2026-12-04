@@ -3,7 +3,7 @@ from pathlib import Path
 import pymupdf as f
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'python'))
 from export_pdf import verify_block
-class CruiseAnchorTests(unittest.TestCase):
+class VerifyBlockTests(unittest.TestCase):
  def test_native_crop_rotations_reject_wrong_quote_and_geometry_without_source_write(self):
   with tempfile.TemporaryDirectory() as folder:
    source=Path(folder)/'anchor.pdf';d=f.open()
