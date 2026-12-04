@@ -1,6 +1,7 @@
 import type { SurfingBridge } from './surfing-bridge';
 import type { SelectionAssistRequest } from './selection-assist';
 import type { CitationMeta } from './citation';
+import type { PageTranslationRequest, PassageTranslation } from './passage-translation';
 import type { EditingBridge } from './editing-bridge';
 import type { AiProfileInput, AiProfileView } from './ai';
 import type { AiModelInfo } from './ai-models';
@@ -53,6 +54,8 @@ export type Bridge = EditingBridge &
     saveCitation(input: { documentId: string; citation: CitationMeta }): Promise<Reply<CitationMeta>>;
     /** Asks Crossref (api.crossref.org) about one DOI. Only after the reader agreed. */
     lookupCitation(input: { doi: string; consent: true }): Promise<Reply<CitationMeta>>;
+    /** Paragraph-by-paragraph translation: sends only the given passages of one page. */
+    translatePage(input: PageTranslationRequest): Promise<Reply<PassageTranslation[]>>;
     listAiProfiles(): Promise<Reply<AiProfileView[]>>;
     saveAiProfile(input: AiProfileInput): Promise<Reply<AiProfileView>>;
     deleteAiProfile(id: string): Promise<Reply<void>>;

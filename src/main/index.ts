@@ -190,6 +190,7 @@ app
     const fake = process.env.ENLUMOR_CROSSREF_ORIGIN;
     const crossref = fake && /^http:\/\/127\.0\.0\.1:\d+$/.test(fake) ? fake : CROSSREF_ORIGIN;
     handle('citation:lookup', (input) => lookupDoi(input, (url, init) => net.fetch(url, init), crossref));
+    handle('page:translate', (input) => selectionAssist!.translatePage(input));
     handle('selection:cancel', (id) => selectionAssist!.cancel(typeof id === 'string' ? id : undefined));
 
     handle('document:list', () => workspace.list());

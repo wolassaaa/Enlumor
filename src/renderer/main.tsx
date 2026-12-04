@@ -23,6 +23,7 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionAssistCard, type SelectionAssistJob } from './selection-assist-card';
 import { CitationCard, type CitationJob } from './citation-card';
+import { BilingualPanel } from './bilingual-panel';
 import { PdfReader, type SelectionPart, type OutlineEntry } from './pdf-reader';
 import {
   unwrap,
@@ -383,6 +384,8 @@ function App() {
   const [pageBlocks, setPassageBlocks] = useState<PassageBlock[]>([]),
     [blocksOpen, setBlocksOpen] = useState(false),
     [blocksBusy, setBlocksBusy] = useState(false);
+  const blocksOpenRef = useRef(blocksOpen);
+  blocksOpenRef.current = blocksOpen;
   const blockEpoch = useRef(0),
     blockPage = useRef(1);
   function clearBlocks() {
@@ -390,9 +393,9 @@ function App() {
     setPassageBlocks([]);
     setBlocksOpen(false);
   }
-  async function readBlocks() {
+  async function readBlocks(follow = false) {
     const opened = activeDocument.current;
-    if (!opened || !reader.current || blocksBusy) return;
+    if (!opened || !reader.current || (blocksBusy && !follow)) return;
     const epoch = blockEpoch.current,
       pageIndex = blockPage.current - 1;
     resetDrawing();
@@ -456,7 +459,12 @@ function App() {
   function syncPage(value: number) {
     if (blockPage.current !== value) {
       blockPage.current = value;
-      clearBlocks();
+      // Side-by-side reading follows the page; otherwise the list belonged to the page that was left.
+      if (blocksOpenRef.current) {
+        blockEpoch.current++;
+        setPassageBlocks([]);
+        void readBlocks(true);
+      } else clearBlocks();
     }
     setCurrentPage(value);
     setPage(String(value));
@@ -1382,8 +1390,13 @@ function App() {
               <PageGlyph side="right" className="page-glyph" />
               Surfing
             </button>
-            <button aria-label="读取本页阅读块" disabled={!doc || busy || blocksBusy} onClick={() => void readBlocks()}>
-              {blocksBusy ? '读取中…' : '阅读块'}
+            <button
+              aria-label="逐段对照"
+              aria-pressed={blocksOpen}
+              disabled={!doc || busy || blocksBusy}
+              onClick={() => (blocksOpen ? setBlocksOpen(false) : void readBlocks())}
+            >
+              {blocksBusy && !blocksOpen ? '读取中…' : '逐段对照'}
             </button>
             <label className="reading-layout">
               <span className="sr-only">阅读模式</span>
@@ -1490,42 +1503,29 @@ function App() {
             </form>
           </div>
 
-          {blocksOpen && (
-            <section onClickCapture={() => notifyTakeover()} className="page-block-list" aria-label="本页阅读块">
-              <div>
-                <strong>本页阅读块 · 原文定位</strong>
-                <button
-                  aria-label="收起阅读块"
-                  onClick={() => {
-                    void documentCommand({ type: 'clear_focus' }).then(commandError);
-                    setBlocksOpen(false);
-                  }}
-                >
-                  收起
-                </button>
-              </div>
-              {pageBlocks.length ? (
-                pageBlocks.map((block, index) => (
-                  <button
-                    key={block.id}
-                    data-block-id={block.id}
-                    aria-label={`定位阅读块 ${index + 1}`}
-                    onClick={() => {
-                      resetDrawing();
-                      void documentCommand({
-                        type: 'show_evidence',
-                        pageIndex: block.pageIndex,
-                        passageId: block.id,
-                      }).then(commandError);
-                    }}
-                  >
-                    {block.quote}
-                  </button>
-                ))
-              ) : (
-                <p>当前页没有可用阅读块；扫描页需要文字层，可略过或继续普通阅读。</p>
-              )}
-            </section>
+          {blocksOpen && doc && (
+            <BilingualPanel
+              documentId={doc.id}
+              pageIndex={blockPage.current - 1}
+              blocks={pageBlocks}
+              onLocate={(block) => {
+                notifyTakeover();
+                resetDrawing();
+                void documentCommand({
+                  type: 'show_evidence',
+                  pageIndex: block.pageIndex,
+                  passageId: block.id,
+                }).then(commandError);
+              }}
+              onClose={() => {
+                void documentCommand({ type: 'clear_focus' }).then(commandError);
+                setBlocksOpen(false);
+              }}
+              onSettings={() => {
+                modelSettingsTrigger.current = window.document.activeElement as HTMLElement;
+                setModelSettingsOpen(true);
+              }}
+            />
           )}
           {pageError && (
             <div id="page-error" className="notice" role="alert">

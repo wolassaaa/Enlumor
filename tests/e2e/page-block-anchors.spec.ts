@@ -41,13 +41,14 @@ for (const displayScale of [1.5, 2])
         const input = page.getByLabel('跳转页码', { exact: true });
         await input.fill(String(n));
         await input.press('Enter');
-        await expect(page.locator('.page-block-list')).toHaveCount(0);
         await page.getByRole('button', { name: '适页', exact: true }).click();
         await expect(page.locator(`.page[data-page-number="${n}"] .textLayer span`).first()).toBeVisible();
-        await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click({ timeout: 2500 });
+        // Opened once, the side-by-side list follows the page instead of closing.
+        if (n === 1) await page.getByRole('button', { name: '逐段对照', exact: true }).click({ timeout: 2500 });
+        await expect(page.getByRole('region', { name: '逐段对照' })).toContainText(`第 ${n} 页`);
         await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(2);
-        await expect(page.getByRole('button', { name: '定位阅读块 2', exact: true })).toContainText('right context');
-        await page.getByRole('button', { name: '定位阅读块 2', exact: true }).click();
+        await expect(page.getByRole('button', { name: '定位第 2 段', exact: true })).toContainText('right context');
+        await page.getByRole('button', { name: '定位第 2 段', exact: true }).click();
         await expect(page.locator('.flash')).toHaveCount(2);
         const aligned = await page
           .locator(`.page[data-page-number="${n}"] .textLayer span`)
@@ -68,8 +69,7 @@ for (const displayScale of [1.5, 2])
       const input = page.getByLabel('跳转页码', { exact: true });
       await input.fill('5');
       await input.press('Enter');
-      await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
-      await expect(page.locator('.page-block-list')).toContainText('当前页没有可用阅读块');
+      await expect(page.locator('.page-block-list')).toContainText('当前页没有可用的段落');
       await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(0);
       const evidence = process.env.ENLUMOR_EVIDENCE_DIR || 'evidence/cruise-blocks';
       mkdirSync(evidence, { recursive: true });

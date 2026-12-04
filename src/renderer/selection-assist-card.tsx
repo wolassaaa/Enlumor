@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { unwrap } from '../shared/model';
 import type { AiProfileView } from '../shared/ai';
 import { aiErrorMessage } from '../shared/ai-error-messages';
+import { giveConsent, hasConsent, preferredProfile, rememberProfile } from './assist-consent';
 import { SELECTION_MAX_CHARACTERS, translationTarget, type SelectionAssistKind } from '../shared/selection-assist';
 
 export type SelectionAssistJob = {
@@ -13,10 +14,6 @@ export type SelectionAssistJob = {
   left: number;
   top: number;
 };
-
-/** Documents whose reader already agreed, this time the app is open, that a selection may be sent. */
-const consented = new Set<string>();
-let lastProfileId = '';
 
 const titles = { translate: '翻译', plain: '讲简单' } as const;
 
@@ -33,7 +30,7 @@ function heading(job: SelectionAssistJob) {
 export function SelectionAssistCard(props: { job: SelectionAssistJob; onClose: () => void; onSettings: () => void }) {
   const { job } = props;
   const [profiles, setProfiles] = useState<AiProfileView[] | null>(null),
-    [profileId, setProfileId] = useState(lastProfileId),
+    [profileId, setProfileId] = useState(''),
     [status, setStatus] = useState<'confirm' | 'running' | 'done' | 'error'>('confirm'),
     [answer, setAnswer] = useState(''),
     [error, setError] = useState(''),
@@ -44,8 +41,8 @@ export function SelectionAssistCard(props: { job: SelectionAssistJob; onClose: (
 
   async function send(id: string) {
     const request = (requestId.current = crypto.randomUUID());
-    lastProfileId = id;
-    consented.add(job.documentId);
+    rememberProfile(id);
+    giveConsent('selection', job.documentId);
     setStatus('running');
     setError('');
     setAnswer('');
@@ -75,10 +72,10 @@ export function SelectionAssistCard(props: { job: SelectionAssistJob; onClose: (
     void window.enlumor.listAiProfiles().then((reply) => {
       if (!live) return;
       const list = reply.ok ? reply.value : [];
-      const id = list.some((p) => p.id === lastProfileId) ? lastProfileId : list[0]?.id || '';
+      const id = preferredProfile(list);
       setProfiles(list);
       setProfileId(id);
-      if (id && !tooLong && consented.has(job.documentId)) void send(id);
+      if (id && !tooLong && hasConsent('selection', job.documentId)) void send(id);
     });
     return () => {
       live = false;
