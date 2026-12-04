@@ -1,10 +1,11 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { evidenceDir } from './evidence';
 const root = path.resolve('.'),
   folder = mkdtempSync(path.join(tmpdir(), 'enlumor-surfing-ui-')),
   python = path.join(root, '.venv/Scripts/python.exe'),
@@ -97,8 +98,7 @@ test('Surfing explicitly sends full text, offers evidence entry points and expla
     await expect(page.getByLabel('Surfing 解释', { exact: true })).toContainText('Local simulated explanation');
     expect(requests).toHaveLength(2);
     expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(before);
-    mkdirSync('evidence/surfing-2026-10-24/T3C-ui', { recursive: true });
-    await page.screenshot({ path: 'evidence/surfing-2026-10-24/T3C-ui/surfing.png' });
+    await page.screenshot({ path: path.join(evidenceDir('surfing-2026-10-24/T3C-ui'), 'surfing.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
@@ -735,8 +735,7 @@ test('Surfing whole-paper conversation answers abstract from title, remembers fo
     release();
     await page.waitForTimeout(200);
     await expect(page.getByLabel('Surfing 对话', { exact: true })).not.toContainText('迟到的解释');
-    mkdirSync('evidence/surfing-repair-2026-10-24', { recursive: true });
-    await page.screenshot({ path: 'evidence/surfing-repair-2026-10-24/conversation.png' });
+    await page.screenshot({ path: path.join(evidenceDir('surfing-repair-2026-10-24'), 'conversation.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();

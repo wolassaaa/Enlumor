@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { evidenceDir } from './evidence';
 const root = path.resolve('.'),
-  evidence = path.join(root, 'evidence/surfing-2026-10-24/T5c-large'),
+  evidence = path.resolve(evidenceDir('surfing-2026-10-24/T5c-large')),
   fixtures = path.join(evidence, 'fixtures'),
   python = path.join(root, '.venv/Scripts/python.exe');
 mkdirSync(fixtures, { recursive: true });
