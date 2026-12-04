@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { Workspace } from './workspace';
 import { runPdfTask } from './python';
 import { SelectionAssist } from './selection-assist';
+import { lookupDoi, CROSSREF_ORIGIN } from './citation-lookup';
 import type { AnnotationChange, OpenedDocument, ReadingState } from '../shared/model';
 
 protocol.registerSchemesAsPrivileged([
@@ -183,6 +184,12 @@ app
         }),
     );
     handle('selection:assist', (input) => selectionAssist!.run(input));
+    handle('citation:get', (id) => workspace.citation(id));
+    handle('citation:save', (input) => workspace.saveCitation(input?.documentId, input?.citation));
+    // End-to-end tests point this at a local fake on loopback; otherwise the app only ever asks Crossref.
+    const fake = process.env.ENLUMOR_CROSSREF_ORIGIN;
+    const crossref = fake && /^http:\/\/127\.0\.0\.1:\d+$/.test(fake) ? fake : CROSSREF_ORIGIN;
+    handle('citation:lookup', (input) => lookupDoi(input, (url, init) => net.fetch(url, init), crossref));
     handle('selection:cancel', (id) => selectionAssist!.cancel(typeof id === 'string' ? id : undefined));
 
     handle('document:list', () => workspace.list());

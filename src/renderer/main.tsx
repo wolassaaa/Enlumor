@@ -22,6 +22,7 @@ import { BrandMark, PageGlyph } from './brand';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionAssistCard, type SelectionAssistJob } from './selection-assist-card';
+import { CitationCard, type CitationJob } from './citation-card';
 import { PdfReader, type SelectionPart, type OutlineEntry } from './pdf-reader';
 import {
   unwrap,
@@ -512,8 +513,25 @@ function App() {
   const selectionPopover = useRef<HTMLDivElement>(null);
   const [selectionPosition, setSelectionPosition] = useState({ left: 0, top: 0 });
   const [assist, setAssist] = useState<SelectionAssistJob | null>(null);
+  const [citing, setCiting] = useState<(CitationJob & { parts: SelectionPart[] }) | null>(null);
+  function startCitation() {
+    if (!doc || !parts.length) return;
+    const popup = selectionPopover.current?.getBoundingClientRect();
+    setAssist(null);
+    setCiting({
+      id: crypto.randomUUID(),
+      documentId: doc.id,
+      fileName: doc.name,
+      quote: parts.map((part) => part.quote).join(' '),
+      pageIndex: parts[0].pageIndex,
+      left: selectionPosition.left,
+      top: selectionPosition.top + (popup?.height ?? 36) + 8,
+      parts: parts.map((p) => ({ ...p, quads: p.quads.map((q) => [...q]) })),
+    });
+  }
   function startAssist(kind: SelectionAssistJob['kind']) {
     if (!doc || !parts.length) return;
+    setCiting(null);
     const popup = selectionPopover.current?.getBoundingClientRect();
     setAssist({
       id: crypto.randomUUID(),
@@ -877,7 +895,7 @@ function App() {
       setBusy(false);
     }
   }
-  function openNote(mark?: Annotation, trigger?: HTMLElement, free = false) {
+  function openNote(mark?: Annotation, trigger?: HTMLElement, free = false, from = parts) {
     if (locked.current || pending.current) return;
     const opened = activeDocument.current;
     if (!opened) return;
@@ -889,7 +907,7 @@ function App() {
       documentId: opened.id,
       fingerprint: opened.fingerprint,
       free,
-      parts: (free ? [] : parts).map((p) => ({ ...p, quads: p.quads.map((q) => [...q]) })),
+      parts: (free ? [] : from).map((p) => ({ ...p, quads: p.quads.map((q) => [...q]) })),
     };
     noteOpen.current = true;
     setEditing(mark || null);
@@ -1969,6 +1987,7 @@ function App() {
           <span>{parts.length > 1 ? `${parts.length} 页选区` : '原文选区'}</span>
           <button onClick={() => startAssist('translate')}>翻译</button>
           <button onClick={() => startAssist('plain')}>讲简单</button>
+          <button onClick={startCitation}>引用</button>
           <button disabled={busy || !!pending.current} onClick={() => add('highlight')}>
             <Glyph name="mark" />
             高亮
@@ -2003,6 +2022,20 @@ function App() {
             setAssist(null);
             modelSettingsTrigger.current = window.document.activeElement as HTMLElement;
             setModelSettingsOpen(true);
+          }}
+        />
+      )}
+      {citing && doc?.id === citing.documentId && (
+        <CitationCard
+          key={citing.id}
+          job={citing}
+          hints={() => reader.current?.citationHints() ?? Promise.resolve(null)}
+          onClose={() => setCiting(null)}
+          onNote={(text) => {
+            const from = citing.parts;
+            setCiting(null);
+            openNote(undefined, undefined, false, from);
+            setNote(text);
           }}
         />
       )}

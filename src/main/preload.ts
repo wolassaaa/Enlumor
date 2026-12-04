@@ -20,6 +20,9 @@ const bridge: Bridge = {
   deactivateSurfing: (context) => ipcRenderer.invoke('surfing:deactivate', context),
   assistSelection: (input) => ipcRenderer.invoke('selection:assist', input),
   cancelSelectionAssist: (id) => ipcRenderer.invoke('selection:cancel', id),
+  getCitation: (id) => ipcRenderer.invoke('citation:get', id),
+  saveCitation: (input) => ipcRenderer.invoke('citation:save', input),
+  lookupCitation: (input) => ipcRenderer.invoke('citation:lookup', input),
   onSurfingText: (handler) => {
     const listener = (_event: unknown, event: import('./surfing-runtime').SurfingRuntimeEvent) => handler(event);
     ipcRenderer.on('surfing:text', listener);

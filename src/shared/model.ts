@@ -1,5 +1,6 @@
 import type { SurfingBridge } from './surfing-bridge';
 import type { SelectionAssistRequest } from './selection-assist';
+import type { CitationMeta } from './citation';
 import type { EditingBridge } from './editing-bridge';
 import type { AiProfileInput, AiProfileView } from './ai';
 import type { AiModelInfo } from './ai-models';
@@ -48,6 +49,10 @@ export type Bridge = EditingBridge &
     /** Translate or say simply: sends only the selected text. */
     assistSelection(input: SelectionAssistRequest): Promise<Reply<string>>;
     cancelSelectionAssist(requestId: string): Promise<Reply<void>>;
+    getCitation(documentId: string): Promise<Reply<CitationMeta | null>>;
+    saveCitation(input: { documentId: string; citation: CitationMeta }): Promise<Reply<CitationMeta>>;
+    /** Asks Crossref (api.crossref.org) about one DOI. Only after the reader agreed. */
+    lookupCitation(input: { doi: string; consent: true }): Promise<Reply<CitationMeta>>;
     listAiProfiles(): Promise<Reply<AiProfileView[]>>;
     saveAiProfile(input: AiProfileInput): Promise<Reply<AiProfileView>>;
     deleteAiProfile(id: string): Promise<Reply<void>>;
