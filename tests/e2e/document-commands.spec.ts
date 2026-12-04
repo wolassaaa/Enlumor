@@ -52,9 +52,9 @@ async function pageThree(page: Page) {
   await input.press('Enter');
   await expect(input).toHaveValue('3');
   await expect(page.locator('.page[data-page-number="3"] .textLayer span').first()).toBeVisible();
-  await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
+  await page.getByRole('button', { name: '逐段对照', exact: true }).click();
   await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: '定位阅读块 3', exact: true })).toContainText('right context page 3');
+  await expect(page.getByRole('button', { name: '定位第 3 段', exact: true })).toContainText('right context page 3');
 }
 // Gate browser frames from the test, not a production executor/debug hook. Restore
 // scheduling immediately after the click, then release the retained callbacks only
@@ -70,7 +70,7 @@ async function holdFocusFrame(page: Page) {
     };
   });
   await page
-    .getByRole('button', { name: '定位阅读块 3', exact: true })
+    .getByRole('button', { name: '定位第 3 段', exact: true })
     .evaluate((button: HTMLButtonElement) => button.click());
   await page.evaluate(async () => {
     // show_evidence awaits native cached page extraction before PdfReader.focus.
@@ -96,7 +96,7 @@ test('manual 1 to 3 navigation resolves the right repeated passage; clear retain
   const before = hash();
   try {
     await pageThree(page);
-    await page.getByRole('button', { name: '定位阅读块 3', exact: true }).click();
+    await page.getByRole('button', { name: '定位第 3 段', exact: true }).click();
     await expect(page.locator('.flash')).toHaveCount(2);
     const aligned = await page
       .locator('.page[data-page-number="3"] .textLayer span')
@@ -127,9 +127,9 @@ test('manual 1 to 3 navigation resolves the right repeated passage; clear retain
     await page.getByLabel('便签内容').fill('Source-bound command note');
     await page.getByRole('button', { name: '保存便签', exact: true }).click();
     await expect(page.locator('.note-content')).toHaveText('Source-bound command note');
-    await page.getByRole('button', { name: '定位阅读块 3', exact: true }).click();
+    await page.getByRole('button', { name: '定位第 3 段', exact: true }).click();
     await expect(page.locator('.flash')).toHaveCount(2);
-    await page.getByRole('button', { name: '收起阅读块', exact: true }).click();
+    await page.getByRole('button', { name: '收起逐段对照', exact: true }).click();
     await expect(page.locator('.flash')).toHaveCount(0);
     await expect(page.locator('.enlumor-marks .note')).toHaveCount(1);
     await page.getByRole('button', { name: '撤销', exact: true }).click();
@@ -197,7 +197,7 @@ test('switching documents rejects an old actual focus frame and reads only the l
       0,
     );
     await expect(page.getByLabel('跳转页码', { exact: true })).toHaveValue('1');
-    await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
+    await page.getByRole('button', { name: '逐段对照', exact: true }).click();
     await expect(page.locator('.page-block-list')).toContainText('Other page 1');
     await expect(page.locator('.page-block-list')).not.toContainText('Command page');
     await expect(page.locator('.flash')).toHaveCount(0);

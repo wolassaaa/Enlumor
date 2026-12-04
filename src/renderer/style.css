@@ -2018,6 +2018,57 @@ summary {
   font-size: 12px;
 }
 
+/* Paragraph-by-paragraph reading: original above (click to find it on the page), translation below. */
+.page-block-list.bilingual {
+  max-height: 45vh;
+  padding-top: 0;
+}
+.bilingual .bilingual-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 8px;
+  padding: 10px 0 6px;
+  background: var(--paper);
+}
+.bilingual .bilingual-head strong {
+  margin-right: auto;
+}
+.bilingual .bilingual-pair {
+  display: block;
+  margin-top: 8px;
+  font-size: inherit;
+  font-weight: 400;
+  color: inherit;
+}
+.bilingual .bilingual-pair > button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+  white-space: pre-wrap;
+  padding: 8px 12px;
+  font: 13px/1.65 var(--font-read);
+  border-color: var(--line);
+  justify-content: flex-start;
+}
+.bilingual .bilingual-pair > button:hover:not(:disabled) {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.bilingual .bilingual-translation {
+  margin: 4px 0 0;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.bilingual .citation-lookup p,
+.bilingual .citation-lookup small {
+  color: var(--ink);
+}
+
 /* Surfing and test mode: a reading companion beside the page.
    Header stays in view, setup folds into one card, the conversation reads as prose,
    and the composer stays at hand at the bottom. */

@@ -23,6 +23,7 @@ const bridge: Bridge = {
   getCitation: (id) => ipcRenderer.invoke('citation:get', id),
   saveCitation: (input) => ipcRenderer.invoke('citation:save', input),
   lookupCitation: (input) => ipcRenderer.invoke('citation:lookup', input),
+  translatePage: (input) => ipcRenderer.invoke('page:translate', input),
   onSurfingText: (handler) => {
     const listener = (_event: unknown, event: import('./surfing-runtime').SurfingRuntimeEvent) => handler(event);
     ipcRenderer.on('surfing:text', listener);
