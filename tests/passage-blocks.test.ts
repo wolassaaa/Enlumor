@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { buildPageBlocks, type TextSpan } from '../src/renderer/cruise-blocks';
+import { buildPageBlocks, type TextSpan } from '../src/renderer/passage-blocks';
 const doc = { id: 'doc', fingerprint: 'a'.repeat(64) },
   styles = { font: { ascent: 0.8, descent: -0.2 } };
 const span = (str: string, x: number, y: number, width = 100): TextSpan => ({

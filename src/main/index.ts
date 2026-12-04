@@ -5,8 +5,6 @@ import { measureSurfingInputTokens } from './surfing-token-worker-host';
 import { openEditingWorkspace } from './editing-workspace';
 import { EditingSourceService } from './editing-sources';
 import { EditingIpc, registerEditingIpc } from './editing-ipc';
-import { CruiseSessions } from './cruise-sessions';
-import { ExplanationRequests } from './cruise-requests';
 import { app, BrowserWindow, dialog, ipcMain, protocol, net, safeStorage } from 'electron';
 import { AiProfiles } from './ai-profiles';
 import { validateBenchmarkManifest } from '../shared/benchmark';
@@ -35,7 +33,6 @@ if (customData) {
 let workspace: Workspace;
 let aiProfiles: AiProfiles;
 let aiFlight: AbortController | undefined;
-let cruiseRequests: ExplanationRequests;
 let surfingRuntime: SurfingRuntime | undefined;
 let window: BrowserWindow;
 let closeReady = false,
@@ -117,10 +114,9 @@ app
         webSecurity: true,
       },
     });
-    // Leaving the window stops old Cruise; a Surfing request keeps running (the renderer only stops what moves the page).
+    // Leaving the window: a Surfing request keeps running; the renderer only stops what moves the page.
     window.on('blur', () => {
-      cruiseRequests?.cancel();
-      if (!window.webContents.isDestroyed()) window.webContents.send('cruise:background');
+      if (!window.webContents.isDestroyed()) window.webContents.send('app:background');
     });
     window.removeMenu();
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -176,32 +172,6 @@ app
     handle('surfing:cancel', (context) => surfingRuntime!.cancel(context));
     handle('surfing:deactivate', (context) => surfingRuntime!.deactivate(context));
 
-    cruiseRequests = new ExplanationRequests(
-      async (block) => {
-        const doc = workspace.verified(block.documentId);
-        if (block.fingerprint !== doc.fingerprint || block.pageIndex >= doc.pageCount)
-          throw Error('CRUISE_SOURCE_CHANGED');
-        await runPdfTask({ operation: 'verify-block', source: doc.path, fingerprint: doc.fingerprint, block });
-      },
-      (id) => aiProfiles.resolve(id),
-      (profile, prompt, options) =>
-        generateText(profile, prompt, {
-          ...options,
-          stream: true,
-          fetch: (input, init) => net.fetch(String(input), init),
-        }),
-      (event) => {
-        if (!window.isDestroyed()) window.webContents.send('cruise:text', event);
-      },
-    );
-    const cruiseSessions = new CruiseSessions(workspace);
-    handle('cruise:session:get', (id) => cruiseSessions.get(id));
-    handle('cruise:session:save', (session) => cruiseSessions.save(session));
-    handle('cruise:start', (input) => cruiseRequests.start(input));
-    handle('cruise:cancel', (id) => {
-      if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) throw Error('CRUISE_INVALID_REQUEST');
-      cruiseRequests.cancel(id);
-    });
     handle('document:list', () => workspace.list());
     handle('ai:profiles:list', () => aiProfiles.list());
     handle('ai:profiles:save', (input) => aiProfiles.save(input));
@@ -329,7 +299,6 @@ app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
   surfingRuntime?.invalidate();
   aiFlight?.abort();
-  cruiseRequests?.cancel();
   editingService?.close();
   workspace?.close();
 });

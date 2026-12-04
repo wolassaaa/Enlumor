@@ -1,4 +1,4 @@
-import type { CruiseBlock } from './cruise';
+import type { PassageBlock } from './passage';
 
 /** Revision belongs to the host reading context, not a second session engine. */
 export type CommandContext = { documentId: string; fingerprint: string; revision: number };
@@ -21,7 +21,7 @@ export type CommandResult =
       requestId: string;
       ok: true;
       result:
-        | { kind: 'page'; blocks: CruiseBlock[] }
+        | { kind: 'page'; blocks: PassageBlock[] }
         | { kind: 'navigated'; pageIndex: number }
         | { kind: 'focused'; passageId: string; pageIndex: number }
         | { kind: 'cleared' | 'paused' };
@@ -30,10 +30,10 @@ export type CommandResult =
 export type DocumentCommandPorts = {
   getContext(): CommandContext | null;
   getPageCount(): number;
-  readPage(pageIndex: number): Promise<CruiseBlock[]>;
+  readPage(pageIndex: number): Promise<PassageBlock[]>;
   /** The adapter checks isCurrent immediately before its actual viewport effect. */
   navigate(pageIndex: number, isCurrent: () => boolean): Promise<void>;
-  focus(block: CruiseBlock, isCurrent: () => boolean): Promise<void>;
+  focus(block: PassageBlock, isCurrent: () => boolean): Promise<void>;
   clearFocus(): void;
   pause(): void;
 };

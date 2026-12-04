@@ -53,7 +53,7 @@ async function pageThree(page: Page) {
   await expect(input).toHaveValue('3');
   await expect(page.locator('.page[data-page-number="3"] .textLayer span').first()).toBeVisible();
   await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
-  await expect(page.locator('.cruise-block-list [data-block-id]')).toHaveCount(3);
+  await expect(page.locator('.page-block-list [data-block-id]')).toHaveCount(3);
   await expect(page.getByRole('button', { name: '定位阅读块 3', exact: true })).toContainText('right context page 3');
 }
 // Gate browser frames from the test, not a production executor/debug hook. Restore
@@ -198,8 +198,8 @@ test('switching documents rejects an old actual focus frame and reads only the l
     );
     await expect(page.getByLabel('跳转页码', { exact: true })).toHaveValue('1');
     await page.getByRole('button', { name: '读取本页阅读块', exact: true }).click();
-    await expect(page.locator('.cruise-block-list')).toContainText('Other page 1');
-    await expect(page.locator('.cruise-block-list')).not.toContainText('Command page');
+    await expect(page.locator('.page-block-list')).toContainText('Other page 1');
+    await expect(page.locator('.page-block-list')).not.toContainText('Command page');
     await expect(page.locator('.flash')).toHaveCount(0);
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});

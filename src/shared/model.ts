@@ -1,8 +1,5 @@
 import type { SurfingBridge } from './surfing-bridge';
 import type { EditingBridge } from './editing-bridge';
-import type { CruiseSession } from './cruise';
-import type { ExplanationInput } from '../main/cruise-requests';
-import type { AiTextEvent } from './ai';
 import type { AiProfileInput, AiProfileView } from './ai';
 import type { AiModelInfo } from './ai-models';
 import type { BenchmarkManifest } from './benchmark';
@@ -47,11 +44,6 @@ export type TabSession = { openIds: string[]; activeId: string | null };
 export type Bridge = EditingBridge &
   SurfingBridge & {
     onAppBackground(handler: () => void): () => void;
-    getCruiseSession(documentId: string): Promise<Reply<CruiseSession | null>>;
-    saveCruiseSession(session: CruiseSession): Promise<Reply<void>>;
-    startBlockExplanation(input: ExplanationInput): Promise<Reply<void>>;
-    cancelBlockExplanation(requestId: string): Promise<Reply<void>>;
-    onAiText(handler: (event: AiTextEvent) => void): () => void;
     listAiProfiles(): Promise<Reply<AiProfileView[]>>;
     saveAiProfile(input: AiProfileInput): Promise<Reply<AiProfileView>>;
     deleteAiProfile(id: string): Promise<Reply<void>>;

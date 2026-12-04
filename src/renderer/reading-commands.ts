@@ -1,9 +1,9 @@
-import type { CruiseBlock } from '../shared/cruise';
+import type { PassageBlock } from '../shared/passage';
 export type ReadingCommand =
-  { type: 'show_evidence'; block: CruiseBlock } | { type: 'clear_focus' } | { type: 'pause_session' };
+  { type: 'show_evidence'; block: PassageBlock } | { type: 'clear_focus' } | { type: 'pause_session' };
 export function executeReadingCommand(
   command: ReadingCommand,
-  ports: { showEvidence: (block: CruiseBlock) => void; clearFocus: () => void; pause: () => void },
+  ports: { showEvidence: (block: PassageBlock) => void; clearFocus: () => void; pause: () => void },
 ): void {
   if (!command || typeof command !== 'object') throw Error('READING_COMMAND_INVALID');
   switch (command.type) {
@@ -103,10 +103,15 @@ function parseRequest(input: unknown): CommandRequest {
   // Copy primitives before yielding; caller mutation must not retarget an in-flight request.
   return { requestId, context: { documentId, fingerprint, revision: revision as number }, command: parsed };
 }
-function validatedBlocks(value: unknown, context: CommandContext, pageIndex: number, pageCount: number): CruiseBlock[] {
+function validatedBlocks(
+  value: unknown,
+  context: CommandContext,
+  pageIndex: number,
+  pageCount: number,
+): PassageBlock[] {
   if (!Array.isArray(value)) throw new CommandFailure('COMMAND_FAILED');
   const ids = new Set<string>(),
-    blocks: CruiseBlock[] = [];
+    blocks: PassageBlock[] = [];
   // for..of visits sparse slots, unlike the legacy geometry validator's .some.
   for (const raw of value) {
     if (!record(raw)) throw new CommandFailure('COMMAND_FAILED');
@@ -135,7 +140,7 @@ function validatedBlocks(value: unknown, context: CommandContext, pageIndex: num
       pageCount,
     );
     ids.add(id);
-    blocks.push(block as CruiseBlock);
+    blocks.push(block as PassageBlock);
   }
   return blocks;
 }

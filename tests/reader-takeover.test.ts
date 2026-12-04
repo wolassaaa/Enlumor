@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
-it('closed Cruise capture notifications schedule no App state work', () => {
+it('closed Surfing: capture notifications schedule no App state work', () => {
   const tree = render();
   for (const className of ['topbar', 'library', 'toolbar', 'annotations']) {
     const node = find(tree, (node) => node.props?.className === className);
@@ -96,9 +96,10 @@ it('closed Cruise capture notifications schedule no App state work', () => {
   expect(hooks.slots.filter((entry) => entry?.set).flatMap((entry) => entry.set.mock.calls)).toEqual([]);
 });
 
-it('open Cruise retains capture takeover increments', () => {
+// With no Surfing panel mounted there is no interrupt hook, so each capture bumps the takeover count.
+it('open Surfing counts capture takeovers', () => {
   let tree = render();
-  find(tree, (node) => node.props?.['aria-label'] === '打开 Cruise').props.onClick();
+  find(tree, (node) => node.props?.['aria-label'] === '打开 Surfing').props.onClick();
   tree = render();
   const takeover = slot(0);
   expect(takeover).toBeDefined();

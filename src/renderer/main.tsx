@@ -8,8 +8,7 @@ import type { BenchmarkManifest } from '../shared/benchmark';
 import { projectEditingView, type MarkView } from './editing-view';
 import type { EditingView } from '../shared/editing-bridge';
 import type { EditCommand, EditMutation } from '../shared/editing-commands';
-import { CruisePanel } from './CruisePanel';
-import type { CruiseBlock } from '../shared/cruise';
+import type { PassageBlock } from '../shared/passage';
 import { createReaderCommandHost } from './document-command-reader';
 import type { DocumentCommand } from '../shared/document-commands';
 import { ModelSettings } from './model-settings';
@@ -346,11 +345,6 @@ function App() {
       return false;
     }
   }
-  const cruiseFlush = useRef<(() => Promise<void>) | null>(null);
-  const [cruiseOpen, setCruiseOpen] = useState(false),
-    [cruiseTakeover, setCruiseTakeover] = useState(0);
-  const cruiseOpenRef = useRef(cruiseOpen);
-  cruiseOpenRef.current = cruiseOpen;
   const [surfingOpen, setSurfingOpen] = useState(false),
     [surfingTakeover, setSurfingTakeover] = useState(0);
   const [benchmark, setBenchmark] = useState<BenchmarkManifest | null>(null),
@@ -363,13 +357,12 @@ function App() {
   surfingOpenRef.current = surfingOpen;
   // PdfReader keeps its initial selection callback; read the current panel state.
   const commandHost = useRef<ReturnType<typeof createReaderCommandHost> | null>(null);
-  function notifyCruiseTakeover() {
+  function notifyTakeover() {
     commandHost.current?.invalidate();
     if (surfingOpenRef.current) {
       if (surfingInterrupt.current) surfingInterrupt.current();
       else setSurfingTakeover((n) => n + 1);
     }
-    if (cruiseOpenRef.current) setCruiseTakeover((n) => n + 1);
   }
   function documentCommand(command: DocumentCommand) {
     commandHost.current ??= createReaderCommandHost(
@@ -385,14 +378,14 @@ function App() {
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
   const modelSettingsTrigger = useRef<HTMLElement | null>(null);
 
-  const [cruiseBlocks, setCruiseBlocks] = useState<CruiseBlock[]>([]),
+  const [pageBlocks, setPassageBlocks] = useState<PassageBlock[]>([]),
     [blocksOpen, setBlocksOpen] = useState(false),
     [blocksBusy, setBlocksBusy] = useState(false);
   const blockEpoch = useRef(0),
     blockPage = useRef(1);
   function clearBlocks() {
     blockEpoch.current++;
-    setCruiseBlocks([]);
+    setPassageBlocks([]);
     setBlocksOpen(false);
   }
   async function readBlocks() {
@@ -407,7 +400,7 @@ function App() {
       const result = await documentCommand({ type: 'read_page', pageIndex });
       if (activeId.current === opened.id && blockEpoch.current === epoch) {
         if (result.ok && result.result.kind === 'page') {
-          setCruiseBlocks(result.result.blocks);
+          setPassageBlocks(result.result.blocks);
           setBlocksOpen(true);
         } else commandError(result);
       }
@@ -425,7 +418,7 @@ function App() {
     layoutFlight = useRef<Promise<void> | null>(null),
     [layoutError, setLayoutError] = useState(false);
   function persistLayout(next: LayoutPreferences) {
-    notifyCruiseTakeover();
+    notifyTakeover();
     resetDrawing();
     setLayout(next);
     layoutRef.current = next;
@@ -469,7 +462,7 @@ function App() {
   }
   function navigatePage(value: number) {
     if (!doc || busy) return;
-    notifyCruiseTakeover();
+    notifyTakeover();
     resetDrawing();
     setParts([]);
     setPage(String(value));
@@ -533,7 +526,6 @@ function App() {
     await flight.current;
     await editingController.current?.flush();
     await surfingFlush.current?.();
-    await cruiseFlush.current?.();
     await layoutFlight.current;
     if (pending.current) throw new Error('UNSAVED_CHANGE');
     if (current.current) unwrap(await window.enlumor.saveReadingState(current.current));
@@ -558,7 +550,7 @@ function App() {
           }, 500);
       },
       (selected) => {
-        if (selected.length) notifyCruiseTakeover();
+        if (selected.length) notifyTakeover();
         setParts((old) => (!selected.length && !old.length ? old : selected));
       },
       setNotice,
@@ -733,7 +725,6 @@ function App() {
       replacing = true;
       current.current = null;
       clearBlocks();
-      setCruiseOpen(false);
       setSurfingOpen(false);
       setParts([]);
       setNotice('');
@@ -976,7 +967,6 @@ function App() {
     commandHost.current?.invalidate();
     clearTimeout(timer.current);
     clearBlocks();
-    setCruiseOpen(false);
     setSurfingOpen(false);
     current.current = null;
     activeId.current = null;
@@ -1101,7 +1091,7 @@ function App() {
         : outline?.length || 0;
   return (
     <div className="app" style={{ '--ui-spacing': layout.spacing + 'px' } as CSSProperties}>
-      <header className="topbar" onClickCapture={() => notifyCruiseTakeover()}>
+      <header className="topbar" onClickCapture={() => notifyTakeover()}>
         <div className="wordmark">
           <BrandMark className="brand-logo" />
           enlumor
@@ -1195,7 +1185,7 @@ function App() {
         ref={workspaceElement}
         style={{ '--library-width': panels.left + 'px', '--notes-width': panels.right + 'px' } as CSSProperties}
       >
-        <aside onClickCapture={() => notifyCruiseTakeover()} className="library" hidden={!libraryOpen}>
+        <aside onClickCapture={() => notifyTakeover()} className="library" hidden={!libraryOpen}>
           <div className="library-tabs" role="tablist" aria-label="文档导航">
             <button role="tab" aria-selected={libraryView === 'documents'} onClick={() => setLibraryView('documents')}>
               文档
@@ -1285,7 +1275,7 @@ function App() {
             size={panels.left}
             max={Math.min(420, workspaceWidth - 400 - (notesOpen ? panels.right + 12 : 6))}
             start={() => {
-              notifyCruiseTakeover();
+              notifyTakeover();
               resetDrawing();
               setParts([]);
             }}
@@ -1345,13 +1335,12 @@ function App() {
             <span className="document-name">{doc?.name || '还没有打开文档'}</span>
             <span className="mode-pill">纯阅读</span>
           </div>
-          <div className="toolbar" onClickCapture={() => notifyCruiseTakeover()}>
+          <div className="toolbar" onClickCapture={() => notifyTakeover()}>
             <button
               aria-label="打开 Surfing"
               disabled={!doc || busy}
               onClick={() => {
                 resetDrawing();
-                setCruiseOpen(false);
                 setNotesOpen(false);
                 setBenchmarkOpen(false);
                 setSurfingOpen(true);
@@ -1359,22 +1348,6 @@ function App() {
             >
               <PageGlyph side="right" className="page-glyph" />
               Surfing
-            </button>
-            <button
-              aria-label="打开 Cruise"
-              disabled={!doc || busy}
-              onClick={() => {
-                const open = () => {
-                  resetDrawing();
-                  setSurfingOpen(false);
-                  setCruiseOpen(true);
-                };
-                if (surfingFlush.current) void surfingFlush.current().then(open).catch(fail);
-                else open();
-              }}
-              title="旧逐块阅读：只理解当前块，不是整篇共读"
-            >
-              逐块阅读（旧）
             </button>
             <button aria-label="读取本页阅读块" disabled={!doc || busy || blocksBusy} onClick={() => void readBlocks()}>
               {blocksBusy ? '读取中…' : '阅读块'}
@@ -1386,7 +1359,7 @@ function App() {
                 disabled={!doc || busy}
                 value={readingLayout}
                 onChange={(event) => {
-                  notifyCruiseTakeover();
+                  notifyTakeover();
                   setParts([]);
                   resetDrawing();
                   const mode = event.target.value as 'continuous' | 'single';
@@ -1459,7 +1432,7 @@ function App() {
               className="search"
               onSubmit={(event) => {
                 event.preventDefault();
-                notifyCruiseTakeover();
+                notifyTakeover();
                 reader.current?.search(query);
               }}
             >
@@ -1484,28 +1457,8 @@ function App() {
             </form>
           </div>
 
-          {cruiseOpen && doc && reader.current && (
-            <CruisePanel
-              key={doc.id}
-              document={doc}
-              reader={reader.current}
-              takeover={cruiseTakeover}
-              selection={parts}
-              settingsOpen={modelSettingsOpen}
-              flushRef={cruiseFlush}
-              onSettings={() => {
-                modelSettingsTrigger.current = window.document.activeElement as HTMLElement;
-                setModelSettingsOpen(true);
-              }}
-              onExit={() => setCruiseOpen(false)}
-            />
-          )}
           {blocksOpen && (
-            <section
-              onClickCapture={() => notifyCruiseTakeover()}
-              className="cruise-block-list"
-              aria-label="本页阅读块"
-            >
+            <section onClickCapture={() => notifyTakeover()} className="page-block-list" aria-label="本页阅读块">
               <div>
                 <strong>本页阅读块 · 原文定位</strong>
                 <button
@@ -1518,8 +1471,8 @@ function App() {
                   收起
                 </button>
               </div>
-              {cruiseBlocks.length ? (
-                cruiseBlocks.map((block, index) => (
+              {pageBlocks.length ? (
+                pageBlocks.map((block, index) => (
                   <button
                     key={block.id}
                     data-block-id={block.id}
@@ -1599,7 +1552,6 @@ function App() {
               <button
                 onClick={() => {
                   resetDrawing();
-                  setCruiseOpen(false);
                   setSurfingOpen(false);
                   setNotesOpen(false);
                   setBenchmarkOpen(true);
@@ -1645,11 +1597,11 @@ function App() {
               id="viewerContainer"
               ref={container}
               tabIndex={0}
-              onWheelCapture={() => notifyCruiseTakeover()}
-              onPointerDownCapture={() => notifyCruiseTakeover()}
+              onWheelCapture={() => notifyTakeover()}
+              onPointerDownCapture={() => notifyTakeover()}
               onKeyDownCapture={(event) => {
                 if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key))
-                  notifyCruiseTakeover();
+                  notifyTakeover();
               }}
             >
               <div id="viewer" className="pdfViewer" />
@@ -1688,7 +1640,7 @@ function App() {
             size={panels.right}
             max={Math.min(460, workspaceWidth - 400 - (libraryOpen ? panels.left + 12 : 6))}
             start={() => {
-              notifyCruiseTakeover();
+              notifyTakeover();
               resetDrawing();
               setParts([]);
             }}
@@ -1697,7 +1649,7 @@ function App() {
             reset={() => persistLayout({ ...layoutRef.current, right: 282 })}
           />
         )}
-        <aside onClickCapture={() => notifyCruiseTakeover()} className="annotations" hidden={!notesOpen}>
+        <aside onClickCapture={() => notifyTakeover()} className="annotations" hidden={!notesOpen}>
           <div className="panel-head">
             <h2>批注{marks.length > 0 && <span className="section-count">{marks.length}</span>}</h2>
             <label className="color-label" title="批注颜色">
@@ -1992,7 +1944,7 @@ function App() {
       {parts.length > 0 && doc && (
         <div
           ref={selectionPopover}
-          onClickCapture={() => notifyCruiseTakeover()}
+          onClickCapture={() => notifyTakeover()}
           className="selection-popover"
           role="toolbar"
           aria-label="选区工具"

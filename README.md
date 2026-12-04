@@ -53,14 +53,14 @@ Enlumor keeps that loop close to the paper. Ordinary reading works without an ac
 
 | Stay with the source | Keep your work | Ask on your terms |
 | :--- | :--- | :--- |
-| Search, jump, zoom and rotate. Read continuously or page by page; use document tabs and thumbnails. | Highlight, underline, strike through, add notes, arrows and ink. Undo and redo; restore local annotations and reading position. | Configure your provider and key. Cruise works around the current passage, with pause, manual control and return-to-source navigation. |
+| Search, jump, zoom and rotate. Read continuously or page by page; use document tabs and thumbnails. | Highlight, underline, strike through, add notes, arrows and ink. Undo and redo; restore local annotations and reading position. | Configure your provider and key. Surfing answers questions about the whole paper, cites passages that really exist in it and walks you to each one. |
 
 Export annotations to a **separate PDF** while preserving the original. A local SQLite workspace holds reading state; the packaged Windows app includes its PDF-processing runtime.
 
 ### AI on your terms
 
 - **BYOK:** choose a provider, supply your own key and pay that provider directly.
-- **What is sent, stated once:** after you confirm, Surfing sends the paper's extracted text. A model that can see images may also receive the full page images it asks for, at most three per answer; a text-only model receives no images. The PDF file itself is never uploaded. The older Cruise sends only the current reading block.
+- **What is sent, stated once:** after you confirm, Surfing sends the paper's extracted text. A model that can see images may also receive the full page images it asks for, at most three per answer; a text-only model receives no images. The PDF file itself is never uploaded.
 - **You stay in control:** pause, cancel or take over reading. Old or cancelled responses are guarded against.
 - **Honest compatibility:** protocol adapters and local test coverage do not imply every provider or model has been tested with real credentials. See the [compatibility matrix](docs/archive/API-COMPATIBILITY.md).
 

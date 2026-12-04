@@ -1,11 +1,11 @@
-import type { CruiseBlock } from '../shared/cruise';
+import type { PassageBlock } from '../shared/passage';
 import type { DocumentCommand, DocumentCommandPorts, CommandResult } from '../shared/document-commands';
 import type { SurfingContext } from '../shared/surfing-context';
 import { runDocumentCommand } from './reading-commands';
 type Reader = {
   go: (pageNumber: number, isCurrent: () => boolean) => void;
-  locateCruiseBlock: (block: CruiseBlock, isCurrent: () => boolean, smooth?: boolean) => Promise<void>;
-  clearCruiseFocus: () => void;
+  locatePassageBlock: (block: PassageBlock, isCurrent: () => boolean, smooth?: boolean) => Promise<void>;
+  clearPassageFocus: () => void;
 };
 type Document = { id: string; fingerprint: string; pageCount: number };
 /** Surfing IDs belong to the verified native snapshot, not PDF.js's block cache. */
@@ -24,7 +24,7 @@ export function createSurfingCommandHost(
     epoch++;
     cancellation.abort();
     cancellation = new AbortController();
-    getReader()?.clearCruiseFocus();
+    getReader()?.clearPassageFocus();
   }
   const getContext = () => {
     const doc = getDocument(),
@@ -49,9 +49,9 @@ export function createSurfingCommandHost(
       if (current()) getReader()?.go(pageIndex + 1, current);
     },
     focus: async (block, current) => {
-      if (current()) await getReader()?.locateCruiseBlock(block, current, true);
+      if (current()) await getReader()?.locatePassageBlock(block, current, true);
     },
-    clearFocus: () => getReader()?.clearCruiseFocus(),
+    clearFocus: () => getReader()?.clearPassageFocus(),
     pause: invalidate,
   };
   return {

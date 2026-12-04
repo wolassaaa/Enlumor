@@ -1,4 +1,4 @@
-import type { CruiseBlock } from '../shared/cruise';
+import type { PassageBlock } from '../shared/passage';
 export type TextSpan = { str: string; width: number; height: number; transform: number[]; fontName: string };
 type Style = { ascent?: number; descent?: number };
 type Piece = {
@@ -20,7 +20,7 @@ export function buildPageBlocks(
   pageWidth: number,
   items: TextSpan[],
   styles: Record<string, Style>,
-): CruiseBlock[] {
+): PassageBlock[] {
   if (
     !document ||
     typeof document.id !== 'string' ||
@@ -145,7 +145,7 @@ export function buildPageBlocks(
     }
     ordered.push(...columns(remaining));
   }
-  const blocks: CruiseBlock[] = [];
+  const blocks: PassageBlock[] = [];
   let previous: Line | undefined;
   for (const line of ordered) {
     const q = [line.left, line.top, line.right, line.top, line.left, line.bottom, line.right, line.bottom],
