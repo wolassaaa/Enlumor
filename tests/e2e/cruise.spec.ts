@@ -1,11 +1,12 @@
 import { test, expect, _electron as electron, type Page, type ElectronApplication } from '@playwright/test';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { evidenceDir } from './evidence';
 const root = path.resolve('.'),
   folder = mkdtempSync(path.join(tmpdir(), 'enlumor-cruise-')),
   python = path.join(root, '.venv/Scripts/python.exe'),
@@ -130,14 +131,12 @@ test('Cruise streams current block only, valid reference, pause/manual takeover/
     await page.getByRole('button', { name: '暂停 Cruise', exact: true }).click();
     await page.waitForTimeout(400);
     await expect(page.getByLabel('Cruise 状态', { exact: true })).toHaveText('已暂停');
-    mkdirSync('evidence/cruise-control', { recursive: true });
-    await page.screenshot({ path: 'evidence/cruise-control/cruise-active.png' });
+    await page.screenshot({ path: path.join(evidenceDir('cruise-control'), 'cruise-active.png') });
     await page.getByRole('button', { name: '退出 Cruise', exact: true }).click();
     await expect(page.locator('.cruise-panel')).toHaveCount(0);
     await expect(page.locator('[data-testid="annotation-item"]')).toHaveCount(0);
     expect(hash()).toBe(before);
-    mkdirSync('evidence/cruise-control', { recursive: true });
-    await page.screenshot({ path: 'evidence/cruise-control/cruise.png' });
+    await page.screenshot({ path: path.join(evidenceDir('cruise-control'), 'cruise.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
@@ -326,8 +325,7 @@ test('manual Cruise stays on saved block beyond 20 seconds; foreground pause and
     await expect(page.getByLabel('Cruise 解释', { exact: true })).toContainText('Saved fixture 1');
     expect(calls).toBe(2);
     expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(before);
-    mkdirSync('evidence/v04-wave-a', { recursive: true });
-    await page.screenshot({ path: 'evidence/v04-wave-a/A2-manual-legacy-restored.png' });
+    await page.screenshot({ path: path.join(evidenceDir('v04-wave-a'), 'A2-manual-legacy-restored.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
@@ -477,8 +475,7 @@ for (const failure of ['empty', '429', 'truncated', 'timeout'] as const)
       await expect(page.getByLabel('Cruise 解释', { exact: true })).toHaveText('Recovered fixture');
       expect(calls).toBe(2);
       expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(before);
-      mkdirSync('evidence/v04-wave-a', { recursive: true });
-      await page.screenshot({ path: `evidence/v04-wave-a/a1-${failure}-recovered.png` });
+      await page.screenshot({ path: path.join(evidenceDir('v04-wave-a'), `a1-${failure}-recovered.png`) });
     } finally {
       await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       server.closeAllConnections();
@@ -632,8 +629,7 @@ test('current-block follow-up streams separately, bounds previous completed expl
       expect(await cruiseSnapshot(page)).toEqual(original);
       expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(before);
       await expect(page.locator('.cruise-panel')).toContainText('解释摘录不是原文');
-      mkdirSync('evidence/v051-wave-a', { recursive: true });
-      await page.screenshot({ path: 'evidence/v051-wave-a/TASK1-follow-up-complete.png' });
+      await page.screenshot({ path: path.join(evidenceDir('v051-wave-a'), 'TASK1-follow-up-complete.png') });
       await page.getByRole('button', { name: '退出 Cruise', exact: true }).click();
       await page.getByRole('button', { name: '打开 Cruise', exact: true }).click();
       await expect(page.getByLabel('当前原文追问', { exact: true })).toHaveValue('');
@@ -957,8 +953,7 @@ for (const control of [
         expect(await cruiseSnapshot(page)).toEqual(original);
         expect(requests).toHaveLength(2);
         expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(before);
-        mkdirSync('evidence/v051-wave-a', { recursive: true });
-        await page.screenshot({ path: 'evidence/v051-wave-a/TASK2-manual-' + control + '.png' });
+        await page.screenshot({ path: path.join(evidenceDir('v051-wave-a'), 'TASK2-manual-' + control + '.png') });
       },
     );
   });
