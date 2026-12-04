@@ -12,7 +12,8 @@ const root = path.resolve('.'),
 execFileSync(python, [
   '-c',
   `import pymupdf as f;d=f.open()
-p=d.new_page();p.insert_text((60,100),'Attention weights sum to one.');p.insert_text((60,150),'Unselected sentence stays local.')
+p=d.new_page();p.insert_text((60,100),'Attention weights sum to one.');p.insert_text((60,150),'Unselected sentence stays local.');p.insert_text((60,200),'doi:10.1038/nature14539')
+d.set_metadata({'title':'Deep learning','author':'Yann LeCun; Yoshua Bengio'})
 d.save(${JSON.stringify(source)})`,
 ]);
 
@@ -106,5 +107,95 @@ test('translate and say simply send only the selection, after one confirmation p
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));
+  }
+});
+
+test('quick citation: formats from the PDF, Crossref only after consent, and a note that carries the quote', async () => {
+  const lookups: string[] = [];
+  const crossref = createServer((req, res) => {
+    lookups.push(req.url || '');
+    res.setHeader('content-type', 'application/json');
+    res.end(
+      JSON.stringify({
+        message: {
+          type: 'journal-article',
+          title: ['Deep learning'],
+          author: [
+            { family: 'LeCun', given: 'Yann' },
+            { family: 'Bengio', given: 'Yoshua' },
+            { family: 'Hinton', given: 'Geoffrey' },
+          ],
+          issued: { 'date-parts': [[2015]] },
+          'container-title': ['Nature'],
+          volume: '521',
+          issue: '7553',
+          page: '436-444',
+          DOI: '10.1038/nature14539',
+        },
+      }),
+    );
+  });
+  await new Promise<void>((r) => crossref.listen(0, '127.0.0.1', r));
+  const app = await electron.launch({
+    executablePath: process.env.ENLUMOR_TEST_APP,
+    args: [...(process.env.ENLUMOR_TEST_APP ? [] : [root]), '--user-data-dir=' + path.join(folder, 'citation')],
+    env: {
+      ...process.env,
+      ENLUMOR_PYTHON: python,
+      ENLUMOR_CROSSREF_ORIGIN: 'http://127.0.0.1:' + (crossref.address() as any).port,
+    },
+  });
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+    }, source);
+    await page.getByRole('button', { name: '打开 PDF', exact: true }).first().click();
+    await selectSentence(page);
+    await page.getByRole('toolbar', { name: '选区工具' }).getByRole('button', { name: '引用', exact: true }).click();
+    const card = page.getByRole('dialog', { name: '引用' });
+    await expect(card.getByLabel('带出处的引文', { exact: true })).toHaveText(
+      '“Attention weights sum to one.”\n——LeCun 和 Bengio，《Deep learning》，第 1 页',
+    );
+    await expect(card.getByLabel('GB/T 7714', { exact: true })).toHaveText(
+      'LECUN Y, BENGIO Y. Deep learning[J]. DOI: 10.1038/nature14539.',
+    );
+    expect(lookups).toHaveLength(0);
+
+    await card.getByRole('button', { name: '用 DOI 补全', exact: true }).click();
+    await expect(card.getByLabel('将发送给 Crossref 的内容')).toContainText('10.1038/nature14539');
+    await expect(card.getByLabel('将发送给 Crossref 的内容')).toContainText('api.crossref.org');
+    await page.waitForTimeout(200);
+    expect(lookups).toHaveLength(0);
+    await card.getByRole('button', { name: '查询', exact: true }).click();
+    await expect(card.getByLabel('GB/T 7714', { exact: true })).toHaveText(
+      'LECUN Y, BENGIO Y, HINTON G. Deep learning[J]. Nature, 2015, 521(7553): 436-444. DOI: 10.1038/nature14539.',
+    );
+    expect(lookups).toEqual(['/works/10.1038%2Fnature14539']);
+    await expect(card.getByLabel('APA', { exact: true })).toContainText(
+      '(2015). Deep learning. Nature, 521(7553), 436–444.',
+    );
+    await expect(card.getByLabel('BibTeX', { exact: true })).toContainText('@article{lecun2015deep,');
+    await page.screenshot({ path: path.join(evidenceDir('selection-assist'), 'citation.png') });
+
+    // The looked-up reference is kept for this document.
+    await card.getByRole('button', { name: '关闭' }).click();
+    await selectSentence(page);
+    await page.getByRole('toolbar', { name: '选区工具' }).getByRole('button', { name: '引用', exact: true }).click();
+    await expect(card.getByLabel('带出处的引文', { exact: true })).toContainText(
+      'LeCun 等，《Deep learning》，2015，第 1 页',
+    );
+    expect(lookups).toHaveLength(1);
+
+    await card.getByRole('button', { name: '引用到便签', exact: true }).click();
+    await expect(page.getByLabel('便签内容', { exact: true })).toHaveValue(
+      '“Attention weights sum to one.”\n——LeCun 等，《Deep learning》，2015，第 1 页',
+    );
+    await page.getByRole('button', { name: '保存便签', exact: true }).click();
+    await expect(page.locator('.annotations')).toContainText('Deep learning');
+  } finally {
+    await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+    crossref.closeAllConnections();
+    await new Promise<void>((r) => crossref.close(() => r()));
   }
 });

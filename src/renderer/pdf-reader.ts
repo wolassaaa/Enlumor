@@ -235,6 +235,28 @@ export class PdfReader {
         this.onTextNotice('当前页文字层读取失败，可继续阅读页面。');
     }
   }
+  /** What the file itself says about the paper: its Info title and author, and the first page's text. */
+  async citationHints(): Promise<{ title?: string; author?: string; firstPage: string } | null> {
+    const pdf = this.viewer.pdfDocument;
+    if (!pdf) return null;
+    try {
+      const [{ info }, text] = await Promise.all([
+        pdf.getMetadata().catch(() => ({ info: {} })),
+        pdf.getPage(1).then((page) => page.getTextContent()),
+      ]);
+      const field = (key: string) => {
+        const value = (info as Record<string, unknown> | undefined)?.[key];
+        return typeof value === 'string' ? value : undefined;
+      };
+      const firstPage = text.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .slice(0, 8000);
+      return { title: field('Title'), author: field('Author'), firstPage };
+    } catch {
+      return null;
+    }
+  }
   async goToOutline(id: string) {
     const pdf = this.viewer.pdfDocument,
       target = this.outlineTargets.get(id);

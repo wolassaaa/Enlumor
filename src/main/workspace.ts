@@ -1,3 +1,4 @@
+import { normalizeCitation, type CitationMeta } from '../shared/citation';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, copyFileSync, statSync, constants } from 'node:fs';
@@ -141,6 +142,18 @@ export class Workspace {
       throw new Error('INVALID_TABS');
     for (const id of session.openIds) this.document(id);
     this.preference('tabs', { openIds: session.openIds, activeId: session.activeId });
+  }
+  /** The reader's reference data for a document, as last saved (edited or looked up). */
+  citation(documentId: string): CitationMeta | null {
+    this.document(documentId);
+    const row = this.db.prepare('SELECT payload FROM preferences WHERE key=?').get('citation:' + documentId);
+    return row ? normalizeCitation(JSON.parse(row.payload as string)) : null;
+  }
+  saveCitation(documentId: string, value: unknown) {
+    this.document(documentId);
+    const meta = normalizeCitation(value);
+    this.preference('citation:' + documentId, meta);
+    return meta;
   }
   private preference(key: string, value: unknown) {
     this.db

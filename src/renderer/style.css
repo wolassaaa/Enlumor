@@ -1578,6 +1578,64 @@ summary {
   margin: 6px 0;
 }
 
+/* Quick citation: the same paper card, a little taller, one block per format. */
+.citation-card {
+  max-height: 420px;
+}
+.citation-source {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.citation-lookup {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.citation-lookup p {
+  margin: 0;
+}
+.citation-format {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  margin-top: 10px;
+}
+.citation-format span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.citation-format pre {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 120px;
+  overflow: auto;
+  background: rgba(20, 24, 36, 0.04);
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.citation-format button {
+  align-self: start;
+}
+.citation-edit label {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  margin: 4px 0;
+}
+.citation-edit .citation-authors {
+  grid-template-columns: 1fr;
+}
+.citation-edit input,
+.citation-edit textarea,
+.citation-edit select {
+  font: inherit;
+  min-width: 0;
+}
+
 /* ---------- Overlays ---------- */
 .modal-backdrop {
   position: fixed;
