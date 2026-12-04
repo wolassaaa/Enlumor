@@ -21,6 +21,7 @@ import { ThumbnailRail } from './thumbnails';
 import { BrandMark, PageGlyph } from './brand';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { SelectionAssistCard, type SelectionAssistJob } from './selection-assist-card';
 import { PdfReader, type SelectionPart, type OutlineEntry } from './pdf-reader';
 import {
   unwrap,
@@ -510,6 +511,20 @@ function App() {
     [outline, setOutline] = useState<OutlineEntry[] | null>([]);
   const selectionPopover = useRef<HTMLDivElement>(null);
   const [selectionPosition, setSelectionPosition] = useState({ left: 0, top: 0 });
+  const [assist, setAssist] = useState<SelectionAssistJob | null>(null);
+  function startAssist(kind: SelectionAssistJob['kind']) {
+    if (!doc || !parts.length) return;
+    const popup = selectionPopover.current?.getBoundingClientRect();
+    setAssist({
+      id: crypto.randomUUID(),
+      kind,
+      text: parts.map((part) => part.quote).join('\n'),
+      documentId: doc.id,
+      pageIndex: parts[0].pageIndex,
+      left: selectionPosition.left,
+      top: selectionPosition.top + (popup?.height ?? 36) + 8,
+    });
+  }
   const current = useRef<ReadingState | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pending = useRef<{ change: UiChange; kind: 'new' | 'undo' | 'redo' } | null>(null),
@@ -1952,6 +1967,8 @@ function App() {
           onMouseDown={(event) => event.preventDefault()}
         >
           <span>{parts.length > 1 ? `${parts.length} 页选区` : '原文选区'}</span>
+          <button onClick={() => startAssist('translate')}>翻译</button>
+          <button onClick={() => startAssist('plain')}>讲简单</button>
           <button disabled={busy || !!pending.current} onClick={() => add('highlight')}>
             <Glyph name="mark" />
             高亮
@@ -1976,6 +1993,18 @@ function App() {
             <Glyph name="close" />
           </button>
         </div>
+      )}
+      {assist && doc?.id === assist.documentId && (
+        <SelectionAssistCard
+          key={assist.id}
+          job={assist}
+          onClose={() => setAssist(null)}
+          onSettings={() => {
+            setAssist(null);
+            modelSettingsTrigger.current = window.document.activeElement as HTMLElement;
+            setModelSettingsOpen(true);
+          }}
+        />
       )}
       {anchorPreview && (
         <dialog open className="legacy-reanchor anchor-replace" aria-label="更换原文确认">

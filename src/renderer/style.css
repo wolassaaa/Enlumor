@@ -1514,6 +1514,70 @@ summary {
   color: #b3b8c5;
 }
 
+/* Translate / say simply: the answer sits under the selection toolbar, on paper, not over the page in dark. */
+.selection-assist {
+  position: fixed;
+  z-index: 49;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px 14px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(20, 24, 36, 0.18);
+  font-size: var(--fs-s);
+  animation: appear 0.16s var(--ease);
+}
+.selection-assist header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.selection-assist header span {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.selection-assist header .popover-close {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+}
+.selection-assist blockquote {
+  margin: 6px 0;
+  padding: 4px 10px;
+  max-height: 96px;
+  overflow: auto;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.selection-assist small,
+.selection-assist-sent {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.selection-assist-answer {
+  margin: 6px 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.selection-assist-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.selection-assist label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0;
+}
+
 /* ---------- Overlays ---------- */
 .modal-backdrop {
   position: fixed;
