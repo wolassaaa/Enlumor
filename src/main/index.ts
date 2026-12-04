@@ -14,6 +14,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Workspace } from './workspace';
 import { runPdfTask } from './python';
+import { SelectionAssist } from './selection-assist';
 import type { AnnotationChange, OpenedDocument, ReadingState } from '../shared/model';
 
 protocol.registerSchemesAsPrivileged([
@@ -34,6 +35,7 @@ let workspace: Workspace;
 let aiProfiles: AiProfiles;
 let aiFlight: AbortController | undefined;
 let surfingRuntime: SurfingRuntime | undefined;
+let selectionAssist: SelectionAssist | undefined;
 let window: BrowserWindow;
 let closeReady = false,
   waitingClose = false;
@@ -171,6 +173,17 @@ app
     handle('surfing:explain', (input) => surfingRuntime!.explain(input));
     handle('surfing:cancel', (context) => surfingRuntime!.cancel(context));
     handle('surfing:deactivate', (context) => surfingRuntime!.deactivate(context));
+    selectionAssist = new SelectionAssist(
+      (id) => aiProfiles.resolve(id),
+      (profile, prompt, options) =>
+        generateText(profile, prompt, {
+          ...options,
+          stream: true,
+          fetch: (input, init) => net.fetch(String(input), init),
+        }),
+    );
+    handle('selection:assist', (input) => selectionAssist!.run(input));
+    handle('selection:cancel', (id) => selectionAssist!.cancel(typeof id === 'string' ? id : undefined));
 
     handle('document:list', () => workspace.list());
     handle('ai:profiles:list', () => aiProfiles.list());
@@ -298,6 +311,7 @@ app
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
   surfingRuntime?.invalidate();
+  selectionAssist?.cancel();
   aiFlight?.abort();
   editingService?.close();
   workspace?.close();

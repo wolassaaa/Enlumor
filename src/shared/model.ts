@@ -1,4 +1,5 @@
 import type { SurfingBridge } from './surfing-bridge';
+import type { SelectionAssistRequest } from './selection-assist';
 import type { EditingBridge } from './editing-bridge';
 import type { AiProfileInput, AiProfileView } from './ai';
 import type { AiModelInfo } from './ai-models';
@@ -44,6 +45,9 @@ export type TabSession = { openIds: string[]; activeId: string | null };
 export type Bridge = EditingBridge &
   SurfingBridge & {
     onAppBackground(handler: () => void): () => void;
+    /** Translate or say simply: sends only the selected text. */
+    assistSelection(input: SelectionAssistRequest): Promise<Reply<string>>;
+    cancelSelectionAssist(requestId: string): Promise<Reply<void>>;
     listAiProfiles(): Promise<Reply<AiProfileView[]>>;
     saveAiProfile(input: AiProfileInput): Promise<Reply<AiProfileView>>;
     deleteAiProfile(id: string): Promise<Reply<void>>;
