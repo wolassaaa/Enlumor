@@ -31,7 +31,7 @@ try {
   }
   if (!browser) throw Error('Portable CDP startup timed out');
   const page = browser.contexts()[0].pages()[0];
-  await expect(page.getByRole('heading', { name: '让理解， 留在原文旁。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '今天想读点什么？' })).toBeVisible();
   const reply = await page.evaluate(() => window.enlumor.listDocuments());
   if (!reply.ok || reply.value.length !== 0) throw Error('Portable workspace did not initialize');
   console.log('PORTABLE_STARTUP_SQLITE: PASS');

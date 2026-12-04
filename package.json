@@ -1,6 +1,6 @@
 {
   "name": "enlumor",
-  "version": "0.1.15",
+  "version": "0.2.0-beta.1",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
