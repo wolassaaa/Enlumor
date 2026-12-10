@@ -294,8 +294,10 @@ export class WorkspaceEdits {
     try {
       const marks = this.marks(c)
         .marks.filter((m) => m.visible)
-        .map(({ origin: _o, retained: _r, visible: _v, version: _n, anchorId: _a, placement: _p, ...mark }) => ({
+        .map(({ origin: _o, retained: _r, visible: _v, version: _n, anchorId: _a, placement, ...mark }) => ({
           ...mark,
+          // A note the reader moved is drawn at its anchor plus this offset (PDF units); write it where it is seen.
+          quads: mark.quads.map((q) => q.map((n, i) => n + (i % 2 ? placement.dy : placement.dx)) as typeof q),
           author: 'user' as const,
         }));
       const result = [...marks, ...this.legacy(documentId).map((x) => x.annotation)];

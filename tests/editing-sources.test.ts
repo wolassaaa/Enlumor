@@ -424,7 +424,15 @@ it('export writes the marks as the reader sees them plus legacy annotations not 
     targets: [{ id: hiddenId, expectedVersion: f.edits.readSnapshot(f.context).versions[hiddenId] }],
     visible: false,
   });
+  // W3: a note the reader dragged is exported where it is shown, not back at its anchor.
+  await commit('move', {
+    type: 'set_mark_placement',
+    id: noteId,
+    expectedVersion: f.edits.readSnapshot(f.context).versions[noteId],
+    placement: { dx: 30, dy: 20 },
+  });
   const list = f.edits.exportAnnotations(f.doc.id);
+  expect(list.find((a) => a.id === noteId)!.quads).toEqual([[130, 80, 150, 80, 130, 60, 150, 60]]);
   expect(list.map((a) => a.id).sort()).toEqual(['later', 'old', noteId].sort());
   expect(list.find((a) => a.id === 'old')!.color).toBe('#cc2200');
   const target = join(f.dir, 'exported.pdf'),
@@ -454,4 +462,19 @@ it('export writes the marks as the reader sees them plus legacy annotations not 
       ['Text', noteId, '#2255aa'],
     ].sort(),
   );
+  const placed = JSON.parse(
+    execFileSync(
+      python,
+      [
+        '-c',
+        'import pymupdf as f,sys,json;d=f.open(sys.argv[1]);p=d[0];a=[a for a in p.annots() if a.info["subject"]==sys.argv[2]][0];w=f.Point(130,80)*p.transformation_matrix;print(json.dumps([a.rect.x0-w.x,a.rect.y0-w.y]))',
+        target,
+        noteId,
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+  // The icon's top-left corner sits at the moved quad's upper-left point (PDF 130, 80), through the exporter's own matrix.
+  expect(placed[0]).toBeCloseTo(0, 1);
+  expect(placed[1]).toBeCloseTo(0, 1);
 }, 30000);
