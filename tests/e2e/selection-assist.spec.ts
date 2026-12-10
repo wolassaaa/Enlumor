@@ -31,14 +31,19 @@ async function selectSentence(page: Page) {
   await expect(page.getByRole('toolbar', { name: '选区工具' })).toBeVisible();
 }
 
-test('translate and say simply send only the selection, after one confirmation per document', async () => {
+test('translate, say simply and explain send only the selection, after one confirmation per document; ask AI hands it to Surfing', async () => {
   const requests: any[] = [];
   const server = createServer(async (req, res) => {
     let raw = '';
     for await (const c of req) raw += c;
     const body = JSON.parse(raw);
     requests.push(body);
-    const answer = /翻译/.test(body.messages[0].content) ? '注意力权重之和为一。' : '这些权重加起来正好是 1。';
+    const system = body.messages[0].content;
+    const answer = /翻译/.test(system)
+      ? '注意力权重之和为一。'
+      : /只看这段看不出/.test(system)
+        ? '这句说每一行注意力权重加起来是 1。'
+        : '这些权重加起来正好是 1。';
     res.setHeader('content-type', 'text/event-stream');
     res.end(
       'data: ' +
@@ -103,6 +108,28 @@ test('translate and say simply send only the selection, after one confirmation p
     expect(JSON.stringify(requests[1].messages)).not.toContain('Unselected sentence');
     await page.keyboard.press('Escape');
     await expect(plain).toHaveCount(0);
+
+    await selectSentence(page);
+    await page.getByRole('toolbar', { name: '选区工具' }).getByRole('button', { name: '解释', exact: true }).click();
+    const explain = page.getByRole('dialog', { name: '解释' });
+    await expect(explain.getByLabel('解释结果')).toHaveText('这句说每一行注意力权重加起来是 1。');
+    expect(requests).toHaveLength(3);
+    expect(requests[2].messages[0].content).toMatch(/只看这段看不出/);
+    expect(JSON.stringify(requests[2].messages)).not.toContain('Unselected sentence');
+    await page.keyboard.press('Escape');
+
+    // Ask AI sends nothing: it opens Surfing with the selection quoted and the default question selected.
+    await selectSentence(page);
+    await page.getByRole('toolbar', { name: '选区工具' }).getByRole('button', { name: '问 AI', exact: true }).click();
+    const box = page.getByLabel('Surfing 随时提问');
+    await expect(box).toHaveValue('关于第 1 页的这段原文：\n「Attention weights sum to one.」\n这段是什么意思？');
+    await expect(box).toBeFocused();
+    expect(await box.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(
+      '这段是什么意思？',
+    );
+    await page.waitForTimeout(200);
+    expect(requests).toHaveLength(3);
+    await page.screenshot({ path: path.join(evidenceDir('selection-assist'), 'ask-ai.png') });
   } finally {
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();

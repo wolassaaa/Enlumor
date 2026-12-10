@@ -22,6 +22,7 @@ import { BrandMark, PageGlyph } from './brand';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionAssistCard, type SelectionAssistJob } from './selection-assist-card';
+import { selectionDraft, type SurfingDraft } from './ask-selection';
 import { CitationCard, type CitationJob } from './citation-card';
 import { BilingualPanel } from './bilingual-panel';
 import { PdfReader, type SelectionPart, type OutlineEntry } from './pdf-reader';
@@ -349,7 +350,8 @@ function App() {
     }
   }
   const [surfingOpen, setSurfingOpen] = useState(false),
-    [surfingTakeover, setSurfingTakeover] = useState(0);
+    [surfingTakeover, setSurfingTakeover] = useState(0),
+    [surfingDraft, setSurfingDraft] = useState<SurfingDraft | null>(null);
   const [benchmark, setBenchmark] = useState<BenchmarkManifest | null>(null),
     [benchmarkOpen, setBenchmarkOpen] = useState(false);
   // Switching or closing a document stops Surfing outright; the reader's own input only interrupts it (surfing-takeover.ts).
@@ -536,6 +538,16 @@ function App() {
       top: selectionPosition.top + (popup?.height ?? 36) + 8,
       parts: parts.map((p) => ({ ...p, quads: p.quads.map((q) => [...q]) })),
     });
+  }
+  function askAboutSelection() {
+    if (!doc || !parts.length) return;
+    setAssist(null);
+    setCiting(null);
+    resetDrawing();
+    setNotesOpen(false);
+    setBenchmarkOpen(false);
+    setSurfingDraft(selectionDraft(parts.map((part) => part.quote).join(' '), parts[0].pageIndex));
+    setSurfingOpen(true);
   }
   function startAssist(kind: SelectionAssistJob['kind']) {
     if (!doc || !parts.length) return;
@@ -1385,6 +1397,7 @@ function App() {
                 resetDrawing();
                 setNotesOpen(false);
                 setBenchmarkOpen(false);
+                setSurfingDraft(null);
                 setSurfingOpen(true);
               }}
             >
@@ -1615,6 +1628,7 @@ function App() {
                 document={doc}
                 reader={reader.current}
                 pageIndex={currentPage - 1}
+                draft={surfingDraft}
                 takeover={surfingTakeover}
                 takeoverRef={surfingInterrupt}
                 cancelRef={surfingCancel}
@@ -1988,6 +2002,10 @@ function App() {
           <span>{parts.length > 1 ? `${parts.length} 页选区` : '原文选区'}</span>
           <button onClick={() => startAssist('translate')}>翻译</button>
           <button onClick={() => startAssist('plain')}>讲简单</button>
+          <button onClick={() => startAssist('explain')}>解释</button>
+          <button disabled={busy} onClick={askAboutSelection}>
+            问 AI
+          </button>
           <button onClick={startCitation}>引用</button>
           <button disabled={busy || !!pending.current} onClick={() => add('highlight')}>
             <Glyph name="mark" />

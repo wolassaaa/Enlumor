@@ -38,11 +38,23 @@ describe('prompts', () => {
     expect(prompt.system).toMatch(/简单|通俗/);
     expect(prompt.user).toContain('The softmax normalises the scaled dot products.');
   });
+  it('explains terms and role, and says when the selection alone cannot tell', () => {
+    const prompt = selectionPrompt('explain', 'We scale the dot products by 1/sqrt(d_k).');
+    expect(prompt.system).toMatch(/术语/);
+    expect(prompt.system).toMatch(/只看这段看不出/);
+    expect(prompt.system).toMatch(/背景：/);
+    expect(prompt.user).toContain('We scale the dot products by 1/sqrt(d_k).');
+    expect(prompt.turns).toBeUndefined();
+  });
 });
 
 describe('request validation', () => {
   it('accepts a well-formed request and trims the text', () => {
     expect(validateSelectionRequest(request({ text: '  word  ' }))).toEqual(request({ text: 'word' }));
+  });
+  it('accepts all three kinds', () => {
+    for (const kind of ['translate', 'plain', 'explain'])
+      expect(validateSelectionRequest(request({ kind })).kind).toBe(kind);
   });
   it.each([
     ['no consent', { consent: false }],
