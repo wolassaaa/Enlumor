@@ -178,6 +178,18 @@ export class EditingSqliteStore implements EditHost {
       this.db
         .prepare('UPDATE operations SET value=? WHERE operationId=?')
         .run(JSON.stringify(w.target), w.target.operationId);
+    for (const r of w.relink ?? []) {
+      const rows = this.db
+        .prepare('SELECT operationId,value FROM operations WHERE documentId=? AND fingerprint=?')
+        .all(w.operation.context.documentId, w.operation.context.fingerprint);
+      for (const row of rows) {
+        const op = JSON.parse(row.value as string) as EditOperation;
+        if (op.operationId === w.target?.operationId || op.action !== 'edit' || op.state !== r.state) continue;
+        if (!r.from.includes(op.currentVersions[r.id])) continue;
+        op.currentVersions[r.id] = r.to;
+        this.db.prepare('UPDATE operations SET value=? WHERE operationId=?').run(JSON.stringify(op), op.operationId);
+      }
+    }
     const o = w.operation;
     this.db
       .prepare('INSERT INTO operations VALUES(?,?,?,?)')

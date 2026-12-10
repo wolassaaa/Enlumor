@@ -80,7 +80,44 @@ export type EditOperation = {
   redoActor: EditActor | null;
   currentVersions: Record<string, number>;
 };
-export type HistoryWrite = { operation: EditOperation; target?: EditOperation; clearRedoFor?: EditActor };
+/**
+ * After an undo or redo, which other edit groups on the same mark become applicable again or must wait.
+ * A host sets `currentVersions[id] = to` on every other `action: 'edit'` group of the document in `state`
+ * whose `currentVersions[id]` is one of `from`, in list order. A negative version parks a group: it matches
+ * no mark, so the group is not applicable until the write that parked it is reversed.
+ */
+export type HistoryRelink = { id: string; state: 'applied' | 'undone'; from: number[]; to: number };
+export type HistoryWrite = {
+  operation: EditOperation;
+  target?: EditOperation;
+  clearRedoFor?: EditActor;
+  relink?: HistoryRelink[];
+};
+
+/**
+ * Keeps the groups under and above an undone or redone group reachable, so the reader can undo the same mark
+ * again and redo back up (system review W7). `target` is the group as it was before this undo or redo.
+ *
+ * Undoing X moves a mark from version a to b and restores the content X found. The group that produced that
+ * content (the one at X's original base version e, or one parked under X at -a) becomes applicable at b; groups
+ * undone above X wait at -b. Redo reverses this.
+ */
+export function historyRelinks(type: 'undo_edit' | 'redo_edit', target: EditOperation, deltas: EditDelta[]) {
+  return deltas.flatMap((d): HistoryRelink[] => {
+    const a = d.expectedVersion,
+      b = a + 1;
+    if (type === 'redo_edit')
+      return [
+        { id: d.id, state: 'undone', from: [-a], to: b },
+        { id: d.id, state: 'applied', from: [a], to: -b },
+      ];
+    const base = target.deltas.find((x) => x.id === d.id)?.expectedVersion;
+    return [
+      { id: d.id, state: 'applied', from: base === undefined ? [-a] : [base, -a], to: b },
+      { id: d.id, state: 'undone', from: [a], to: -b },
+    ];
+  });
+}
 export type EditTransaction = {
   readSnapshot(context: CommandContext): EditSnapshot;
   readReceipt(requestKey: string): EditReceipt | null;
@@ -419,7 +456,16 @@ export async function runEditingCommand(input: unknown, host: EditHost, signal: 
       tx.writeDeltas(context, copyEditData(current.deltas));
       tx.writeHistory({
         operation,
-        ...(target ? { target } : {}),
+        ...(target
+          ? {
+              target,
+              relink: historyRelinks(
+                current.command.type as 'undo_edit' | 'redo_edit',
+                current.target!,
+                current.deltas,
+              ),
+            }
+          : {}),
         ...(action === 'edit' ? { clearRedoFor: copyEditData(actor) } : {}),
       });
       tx.writeReceipt({ requestKey: i.requestKey, requestDigest: i.requestDigest, result: copyEditData(result) });

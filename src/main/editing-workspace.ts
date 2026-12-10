@@ -4,7 +4,14 @@ import { Workspace } from './workspace';
 import type { CommandContext } from '../shared/document-commands';
 import type { Annotation } from '../shared/model';
 import type { EditActor, EditDelta, EditMark, EditSnapshot, VerifiedAnchor } from '../shared/editing-commands';
-import type { EditConfirmation, EditOperation, EditReceipt, EditTransaction, HistoryWrite } from './editing-executor';
+import type {
+  EditConfirmation,
+  EditOperation,
+  EditReceipt,
+  EditTransaction,
+  HistoryRelink,
+  HistoryWrite,
+} from './editing-executor';
 import type { EditingView, LegacyMarkView } from '../shared/editing-bridge';
 import { canonicalDigest } from '../shared/editing-planner';
 import { trustEditData, validateGeometry, validateMark, version as validateVersion } from '../shared/editing-marks';
@@ -465,6 +472,7 @@ export class WorkspaceEdits {
         this.updateOperation(o);
       }
     if (w.target) this.updateOperation(w.target);
+    for (const r of w.relink ?? []) this.relink(c, r, w.target?.operationId);
     const o = w.operation;
     this.operationMeta.delete(o.operationId);
     this.db
@@ -479,6 +487,22 @@ export class WorkspaceEdits {
         o.state,
         JSON.stringify(o),
       );
+  }
+  /** Undo and redo are rare and user-driven, so reading every group's version map here is affordable. */
+  private relink(c: CommandContext, r: HistoryRelink, skip?: string) {
+    const rows = this.db
+      .prepare(
+        "SELECT operationId, json_extract(payload,'$.currentVersions') AS versions FROM edit_operations WHERE documentId=? AND fingerprint=? AND action='edit' AND state=?",
+      )
+      .all(c.documentId, c.fingerprint, r.state);
+    for (const row of rows) {
+      if (row.operationId === skip) continue;
+      const version = (JSON.parse(row.versions as string) as Record<string, number>)[r.id];
+      if (version === undefined || !r.from.includes(version)) continue;
+      const o = this.readOperation(c, row.operationId as string)!;
+      o.currentVersions[r.id] = r.to;
+      this.updateOperation(o);
+    }
   }
   private updateOperation(o: EditOperation) {
     this.operationMeta.delete(o.operationId);
