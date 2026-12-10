@@ -8,7 +8,6 @@ import { openEditingWorkspace } from '../src/main/editing-workspace';
 import type { Workspace } from '../src/main/workspace';
 import type { Annotation } from '../src/shared/model';
 import type { AnchorCandidate } from '../src/shared/editing-bridge';
-import type { VerifiedAnchor } from '../src/shared/editing-commands';
 import { editingFixture, editingHost } from './helpers/editing-fixtures';
 import { runEditingCommand } from '../src/main/editing-executor';
 const fixtures: ReturnType<typeof editingFixture>[] = [],

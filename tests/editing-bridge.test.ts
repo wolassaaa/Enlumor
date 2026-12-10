@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { join, resolve } from 'node:path';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { EditingIpc, registerEditingIpc, validateEditingProfile } from '../src/main/editing-ipc';
 import { openEditingWorkspace } from '../src/main/editing-workspace';
