@@ -15,7 +15,7 @@
 <p align="center">
   <a href="#a-real-reader">See the reader</a> ·
   <a href="#getting-started">Get started</a> ·
-  <a href="docs/archive/API-COMPATIBILITY.md">Provider setup</a> ·
+  <a href="https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/API-COMPATIBILITY.md">Provider setup</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -62,7 +62,7 @@ Export annotations to a **separate PDF** while preserving the original. A local 
 - **BYOK:** choose a provider, supply your own key and pay that provider directly.
 - **What is sent, stated once:** after you confirm, Surfing sends the paper's extracted text. A model that can see images may also receive the full page images it asks for, at most three per answer; a text-only model receives no images. The PDF file itself is never uploaded.
 - **You stay in control:** pause, cancel or take over reading. Old or cancelled responses are guarded against.
-- **Honest compatibility:** protocol adapters and local test coverage do not imply every provider or model has been tested with real credentials. See the [compatibility matrix](docs/archive/API-COMPATIBILITY.md).
+- **Honest compatibility:** protocol adapters and local test coverage do not imply every provider or model has been tested with real credentials. See the [compatibility matrix](https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/API-COMPATIBILITY.md).
 
 ### Built, being tested, imagined
 
@@ -140,8 +140,8 @@ Enlumor is licensed under the [GNU Affero General Public License v3.0 or later](
 
 | For readers | For builders |
 | :--- | :--- |
-| [中文介绍](README.zh-CN.md) · [Provider compatibility](docs/archive/API-COMPATIBILITY.md) | [Feature delivery](docs/archive/FEATURES.md) · [Implementation](docs/archive/IMPLEMENTATION.md) |
-| [Report a concrete reading problem](https://github.com/wolassaaa/Enlumor/issues) | [Review cadence](docs/archive/REVIEW-CADENCE.md) · [Development notes](docs/DEVELOPMENT_NOTES.zh-CN.md) |
+| [中文介绍](README.zh-CN.md) · [Provider compatibility](https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/API-COMPATIBILITY.md) | [Feature delivery](https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/FEATURES.md) · [Implementation](https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/IMPLEMENTATION.md) |
+| [Report a concrete reading problem](https://github.com/wolassaaa/Enlumor/issues) | [Review cadence](https://github.com/wolassaaa/Enlumor/blob/archive/evidence-2026-12-11/docs/archive/REVIEW-CADENCE.md) · [Development notes](docs/DEVELOPMENT_NOTES.zh-CN.md) |
 
 Feedback is most useful with a reproducible task, app version and expected behaviour. Do not post API keys or private documents in an issue.
 

@@ -12,7 +12,7 @@ if (!npmCli) throw Error('Run npm run release:verified');
 const waived = parseWaivers(process.env.ENLUMOR_RELEASE_WAIVE);
 const stage = path.join(root, '.cache', `release-${version}-${Date.now()}`);
 mkdirSync(stage, { recursive: true });
-const evidence = process.env.ENLUMOR_EVIDENCE_DIR || `evidence/releases/${version}`;
+const evidence = process.env.ENLUMOR_EVIDENCE_DIR || `.cache/releases/${version}`;
 mkdirSync(evidence, { recursive: true });
 const run = (file, args, env = {}) =>
   execFileSync(file, args, { cwd: root, stdio: 'inherit', windowsHide: true, env: { ...process.env, ...env } });
