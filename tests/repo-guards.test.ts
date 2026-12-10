@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { assertRealModelApproved } from './helpers/acceptance-setup';
 import { acquireElectronLock } from './helpers/electron-lock';
 
@@ -87,7 +87,14 @@ describe('repository guards', () => {
 });
 
 describe('electron test lock', () => {
-  const lockFile = () => path.join(mkdtempSync(path.join(tmpdir(), 'enlumor-lock-')), 'electron.lock');
+  const dirs: string[] = [];
+  const lockFile = () => {
+    dirs.push(mkdtempSync(path.join(tmpdir(), 'enlumor-lock-')));
+    return path.join(dirs[dirs.length - 1], 'electron.lock');
+  };
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
 
   it('refuses a second run while the holder is alive, and frees on release', () => {
     const file = lockFile();
