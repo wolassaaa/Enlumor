@@ -121,4 +121,4 @@ C1 运行清单（12-11）：验收脚本每次在报告旁写一份 `manifest.j
 
 设置页「模型设置」里加了「运行记录」一栏（里程碑"有余力再做"的一项）：显示有几条、多大，能打开所在文件夹（试用的同学可以把文件发给我们），清除要点两次。
 
-下一步：发 `0.2.0-beta.1` 的 GitHub 预发布版给同学试用（发之前先问作者；本地发版门禁现在被已知问题 9 挡住，先要在上面三条路里选一条），约好两位同学。发布说明的草稿在 [releases/0.2.0-beta.1.md](releases/0.2.0-beta.1.md)（含 SmartScreen 放行步骤和 DeepSeek 三步配置），试用怎么做、记什么在 [beta-testing.md](beta-testing.md)。第 4 周的成绩表（C2）要花模型费，开跑前问作者。视频脚本（G1）写成了一页，在 [promo/video-script.md](promo/video-script.md)；README 开头（D3）的草稿是一个没合并的 draft PR，等成绩表和视频再填。
+下一步：发 `0.2.0-beta.1` 的 GitHub 预发布版给同学试用（发之前先问作者；本地发版门禁现在被已知问题 9 挡住，先要在上面三条路里选一条），约好两位同学。发布说明的草稿在 [releases/0.2.0-beta.1.md](releases/0.2.0-beta.1.md)（含 SmartScreen 放行步骤和 DeepSeek 三步配置），试用怎么做、记什么在 [beta-testing.md](beta-testing.md)。第 4 周的成绩表（C2）要花模型费，开跑前问作者；工具已经备好（#39）：`scripts/acceptance/run-acceptance.ps1 -Thinking default,off -Repeat 3 -SkipInApp` 跑 18 次，`node scripts/acceptance/scorecard.mjs` 出表。注意计划里的"28 题"是 22 道题加三套题各两步准备，K7 的 25/28 要不要改成按 22 道题算，等你定。视频脚本（G1）写成了一页，在 [promo/video-script.md](promo/video-script.md)；README 开头（D3）的草稿是一个没合并的 draft PR，等成绩表和视频再填。
