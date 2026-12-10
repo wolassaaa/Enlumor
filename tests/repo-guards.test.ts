@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { assertRealModelApproved } from './helpers/acceptance-setup';
 import { acquireElectronLock } from './helpers/electron-lock';
 
 // Rules that used to be prose in AGENTS.md, checked here instead.
@@ -36,6 +37,34 @@ describe('repository guards', () => {
     expect(hits).toEqual([]);
   });
 
+  // Agents run `npm test` but rarely `npm run format:check`; 12 of 18 runs in the 2026-12-10 ablation left
+  // unformatted code that only CI caught. Failing here puts it in front of them.
+  it('code is formatted with Prettier (fix: npm run format)', async () => {
+    const prettier = await import('prettier');
+    const ignorePath = path.join(root, '.prettierignore');
+    const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter((f) => /\.(ts|tsx|mts|mjs|js|css)$/.test(f));
+    const unformatted: string[] = [];
+    for (const file of files) {
+      const full = path.join(root, file);
+      let source: string;
+      try {
+        source = readFileSync(full, 'utf8');
+      } catch {
+        continue; // deleted in the working tree
+      }
+      const info = await prettier.getFileInfo(full, { ignorePath });
+      if (info.ignored || !info.inferredParser) continue;
+      const options = await prettier.resolveConfig(full);
+      if (!(await prettier.check(source, { ...options, filepath: full }))) unformatted.push(file);
+    }
+    expect(unformatted, 'Run `npm run format` to fix these files').toEqual([]);
+  }, 60_000);
+
   it('main.tsx does not grow: new logic goes in its own module', () => {
     // Ratchet. Lower it when main.tsx shrinks; never raise it.
     expect(read('src/renderer/main.tsx').split('\n').length).toBeLessThanOrEqual(2200);
@@ -48,8 +77,10 @@ describe('repository guards', () => {
   });
 
   it('every Playwright config takes the single-Electron lock; e2e keeps evidence out of the tracked tree', () => {
-    for (const config of ['playwright.config.ts', 'playwright.acceptance.config.ts'])
-      expect(read(config)).toContain("globalSetup: './tests/helpers/electron-lock.ts'");
+    expect(read('playwright.config.ts')).toContain("globalSetup: './tests/helpers/electron-lock.ts'");
+    // acceptance-setup takes the same lock after checking the owner's approval
+    expect(read('playwright.acceptance.config.ts')).toContain("globalSetup: './tests/helpers/acceptance-setup.ts'");
+    expect(read('tests/helpers/acceptance-setup.ts')).toContain('acquireElectronLock(');
     expect(read('playwright.config.ts')).toMatch(/ENLUMOR_EVIDENCE_DIR \?\?= '\.cache\//);
     expect(read('.gitignore')).toMatch(/^\.cache\/$/m);
   });
@@ -70,5 +101,13 @@ describe('electron test lock', () => {
     const file = lockFile();
     acquireElectronLock(file, 2 ** 22 + 7); // no such pid; never released
     expect(() => acquireElectronLock(file, process.pid)()).not.toThrow();
+  });
+});
+
+describe('real-model acceptance gate', () => {
+  it('refuses to run unless the owner started it', () => {
+    expect(() => assertRealModelApproved({})).toThrow(/costs money/);
+    expect(() => assertRealModelApproved({ ENLUMOR_REAL_MODEL_OK: '1' })).not.toThrow();
+    expect(read('scripts/acceptance/run-acceptance.ps1')).toContain("$env:ENLUMOR_REAL_MODEL_OK = '1'");
   });
 });

@@ -1,0 +1,39 @@
+{
+ "target": [
+  "probe-ai-error-messages.test.ts :: error messages a new reader sees sorts the four common failures",
+  "probe-ai-error-messages.test.ts :: error messages a new reader sees keeps the code for diagnosis and finds it inside an IPC error",
+  "probe-ai-error-messages.test.ts :: error messages a new reader sees leaves other messages alone unless the caller gives a fallback",
+  "probe-ai-error-messages.test.ts :: error messages a new reader sees does not mistake a longer code for a known one",
+  "probe-ai-models.test.ts :: DeepSeek out of balance: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: OpenAI out of quota: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-messages-stress.test.ts :: probe: the Surfing panel and the settings page both use aiErrorMessage; the old ladder is gone",
+  "probe-messages-stress.test.ts :: stress: messages are Chinese, keep the exact code, and differ by kind",
+  "probe-surfing-wiring.test.ts :: probe: Surfing passes AI_INSUFFICIENT_BALANCE through to the reader"
+ ],
+ "guard": [
+  "probe-ai-models.test.ts :: discovery keeps the context window a relay or aggregator reports, under any of the common field names",
+  "probe-ai-models.test.ts :: the catalog knows common families across vendor prefixes and reads sizes written in the name",
+  "probe-ai-models.test.ts :: a pasted key is enough: a sensible chat model is chosen from the discovered list",
+  "probe-ai-models.test.ts :: OpenAI / DeepSeek: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: Anthropic: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: Gemini: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: relay without a number: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: unrelated bad request: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: server error: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: plain rate limit: an over-long prompt is reported as AI_CONTEXT_OVERFLOW with the real window when stated",
+  "probe-ai-models.test.ts :: long prompts within the shared bound are no longer rejected locally",
+  "probe-ai-models.test.ts :: follow-up turns carry page images in each protocol's own shape",
+  "probe-ai-models.test.ts :: turns are bounded and shape-checked; text-only protocols refuse images",
+  "probe-ai-models.test.ts :: output limits come from the catalog; the legacy 2048 default reads as the model's own limit",
+  "probe-ai-models.test.ts :: DeepSeek: a too-large output limit is learned from the 400 reply and the request is retried within it",
+  "probe-ai-models.test.ts :: OpenAI: a too-large output limit is learned from the 400 reply and the request is retried within it",
+  "probe-ai-models.test.ts :: Anthropic: a too-large output limit is learned from the 400 reply and the request is retried within it",
+  "probe-ai-models.test.ts :: an output-limit 400 without a number is retried once lower; a second refusal is a plain 400",
+  "probe-ai-models.test.ts :: the timeout bounds silence, not a long reply that keeps streaming (thinking models)",
+  "probe-ai-models.test.ts :: thinking streamed apart from the answer is noticed, never added to the answer",
+  "probe-ai-models.test.ts :: an over-long prompt is reported as a context overflow even when the reply also mentions max_tokens",
+  "probe-surfing-wiring.test.ts :: probe: Surfing passes AI_HTTP_429 through to the reader",
+  "probe-surfing-wiring.test.ts :: probe: Surfing passes AI_HTTP_401 through to the reader"
+ ],
+ "exclude": "/keep-alive comments from a queued request/"
+}

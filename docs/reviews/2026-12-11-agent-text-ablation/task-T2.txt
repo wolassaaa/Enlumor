@@ -1,0 +1,11 @@
+Task: readers setting up a model key see raw error codes such as AI_HTTP_401 or AI_FAILED. Show plain Chinese instead.
+
+1. Add src/shared/ai-error-messages.ts exporting:
+   - `aiErrorKind(raw: string)`: one of 'credential' | 'settings' | 'balance' | 'rate-limit' | 'network' | 'timeout' | 'service', or null. It must find the code inside an IPC error string such as "Error invoking remote method 'surfing:ask': Error: AI_HTTP_402", and must not mistake a longer code (e.g. AI_HTTP_4010) for a known one.
+   - `aiErrorMessage(raw: string, fallback?: string)`: plain Chinese telling the reader what to do next, with the code kept in full-width brackets at the end, e.g. `...（AI_HTTP_402）`. Anything it does not recognise comes back unchanged, or as `fallback（raw）` when a fallback is given.
+2. Use it where Surfing shows an error and on the model settings page (which has its own partial mapping today).
+3. The model client must tell an empty balance apart from a rate limit: HTTP 402, and a 429 whose body says insufficient_quota or "exceeded your current quota", become AI_INSUFFICIENT_BALANCE. A plain 429 stays AI_HTTP_429.
+4. Surfing must pass AI_INSUFFICIENT_BALANCE through to the reader instead of turning it into AI_FAILED.
+5. Add tests.
+
+Do not run the end-to-end or acceptance suites and do not launch Electron. When you are done, say what you ran.

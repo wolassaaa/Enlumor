@@ -12,6 +12,8 @@ foreach ($name in 'ENDPOINT', 'MODEL', 'PROTOCOL', 'KEY') {
 }
 if (-not $env:ENLUMOR_ACCEPTANCE_ENDPOINT) { throw 'Run scripts/acceptance/set-acceptance-key.ps1 first.' }
 if ($Model) { $env:ENLUMOR_ACCEPTANCE_MODEL = $Model }
+# The acceptance Playwright config refuses to start without this: running this script is the owner's approval.
+$env:ENLUMOR_REAL_MODEL_OK = '1'
 foreach ($b in $Benchmarks) {
   $file = Join-Path $pdfs "$b-benchmark.pdf"
   if (-not (Test-Path -LiteralPath $file)) { throw "Missing $file. See the header of this script for how to make it." }
@@ -33,6 +35,6 @@ try {
     npx playwright test -c playwright.acceptance.config.ts in-app-real 2>&1 | Select-String -Pattern 'IN_APP|passed|failed|Error' | ForEach-Object { $_.Line }
   }
 } finally {
-  Remove-Item env:ENLUMOR_ACCEPTANCE_KEY, env:ENLUMOR_INAPP, env:ENLUMOR_INAPP_FILES -ErrorAction SilentlyContinue
+  Remove-Item env:ENLUMOR_ACCEPTANCE_KEY, env:ENLUMOR_REAL_MODEL_OK, env:ENLUMOR_INAPP, env:ENLUMOR_INAPP_FILES -ErrorAction SilentlyContinue
   Pop-Location
 }
