@@ -20,7 +20,7 @@ import type { LayoutPreferences } from '../shared/model';
 import { ThumbnailRail } from './thumbnails';
 import { BrandMark, PageGlyph } from './brand';
 import { createRoot } from 'react-dom/client';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionAssistCard, type SelectionAssistJob } from './selection-assist-card';
 import { selectionDraft, type SurfingDraft } from './ask-selection';
 import { CitationCard, type CitationJob } from './citation-card';
@@ -448,6 +448,9 @@ function App() {
     [recent, setRecent] = useState<DocumentInfo[]>([]);
   const [marks, setMarks] = useState<Annotation[]>([]),
     [parts, setParts] = useState<SelectionPart[]>([]);
+  // The sidebar list renders in a deferred, time-sliced pass: rebuilding hundreds of cards after a big erase or undo
+  // must not block the page.
+  const listMarks = useDeferredValue(marks);
   const [status, setStatus] = useState('本地工作区就绪'),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
@@ -1852,7 +1855,7 @@ function App() {
             </div>
           )}
           <div className="annotation-list">
-            {marks.map((mark) => (
+            {listMarks.map((mark) => (
               <article
                 data-testid="annotation-item"
                 className={`annotation-card is-${mark.type}`}
