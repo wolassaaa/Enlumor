@@ -32,7 +32,7 @@ it('layout preferences persist in SQLite and reject malformed values without cha
   }
 });
 it('v1 migration creates a verified backup and preserves documents, annotations and reading state', () => {
-  const { dir, file } = setup();
+  const { file } = setup();
   const old = new DatabaseSync(file);
   old.exec(
     'CREATE TABLE documents(id TEXT PRIMARY KEY,path TEXT,name TEXT,fingerprint TEXT,pageCount INTEGER,updatedAt INTEGER); CREATE TABLE annotations(id TEXT PRIMARY KEY,documentId TEXT,payload TEXT); CREATE TABLE reading(documentId TEXT PRIMARY KEY,payload TEXT); PRAGMA user_version=1;',

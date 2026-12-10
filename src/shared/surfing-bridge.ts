@@ -1,12 +1,7 @@
 import type { Reply } from './model';
 import type { CommandContext } from './document-commands';
 import type { SurfingContext } from './surfing-context';
-import type {
-  SurfingAskRequest,
-  SurfingRouteRequest,
-  SurfingExplainRequest,
-  SurfingRouteEvent,
-} from '../main/surfing-requests';
+import type { SurfingAskRequest, SurfingRouteRequest, SurfingExplainRequest } from '../main/surfing-requests';
 import type {
   SurfingSubmission,
   SurfingRuntimeEvent,

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Workspace } from '../src/main/workspace';
 import { openEditingWorkspace } from '../src/main/editing-workspace';
 import { runEditingCommand } from '../src/main/editing-executor';
-import type { EditHost, EditResult } from '../src/main/editing-executor';
+import type { EditResult } from '../src/main/editing-executor';
 import { editingFixture, editingHost, freeNote } from './helpers/editing-fixtures';
 const fixtures: ReturnType<typeof editingFixture>[] = [],
   workspaces: Workspace[] = [];

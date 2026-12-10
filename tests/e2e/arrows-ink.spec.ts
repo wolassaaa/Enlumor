@@ -32,21 +32,6 @@ async function launch(profile: string, scale = 1) {
   );
   return app;
 }
-async function select(app: Awaited<ReturnType<typeof launch>>) {
-  const page = await app.firstWindow();
-  await page
-    .locator('.page[data-page-number="1"] .textLayer span')
-    .first()
-    .evaluate((item) => {
-      const range = document.createRange();
-      range.selectNodeContents(item);
-      const selection = getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.querySelector('#viewerContainer')!.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    });
-}
-
 test('arrow direction and Escape cancellation preserve native endpoints through rotation restart and standard export', async () => {
   const profile = path.join(folder, 'arrow');
   let app = await launch(profile);

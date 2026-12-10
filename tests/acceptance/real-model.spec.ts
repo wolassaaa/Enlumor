@@ -60,7 +60,6 @@ const results: Result[] = [],
   facts: Record<string, string> = {};
 let appRef: ElectronApplication | undefined;
 const rejected: string[] = [];
-const CJK = /[一-鿿]/;
 
 /** The benchmark PDF to open: given as-is, built from a paper plus manifest, or the generated fixture. */
 function benchmarkPdf(): string {

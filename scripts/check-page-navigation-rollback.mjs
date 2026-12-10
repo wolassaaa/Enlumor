@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
 import react from '@vitejs/plugin-react';
 import { _electron as electron, expect } from '@playwright/test';
-import { mkdirSync, mkdtempSync, cpSync, copyFileSync, readFileSync, unlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, cpSync, copyFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { copyAssets } from './assets.mjs';

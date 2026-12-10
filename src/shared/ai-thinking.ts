@@ -21,7 +21,7 @@ export function thinkingOptions(profile: Model): ThinkingOptions | null {
   if (profile.protocol !== 'openai-chat') return null;
   const service = host(profile.endpoint),
     model = name(profile.model);
-  if (service === 'api.deepseek.com' && /^deepseek-/.test(model))
+  if (service === 'api.deepseek.com' && model.startsWith('deepseek-'))
     return {
       defaultId: 'high',
       choices: [

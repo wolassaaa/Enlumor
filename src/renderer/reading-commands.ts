@@ -18,7 +18,7 @@ export function executeReadingCommand(
       ports.pause();
       return;
     default: {
-      const unknown: never = command;
+      const _unknown: never = command;
       throw Error('READING_COMMAND_INVALID');
     }
   }
