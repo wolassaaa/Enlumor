@@ -174,7 +174,9 @@ export function buildAiRequest(
               : t.text,
           })),
         ],
-        max_tokens: maxOutput,
+        // OpenAI itself deprecated max_tokens for max_completion_tokens, and its reasoning models (o-series, gpt-5)
+        // reject max_tokens. Compatible services (DeepSeek and others) only document max_tokens.
+        ...(url.hostname === 'api.openai.com' ? { max_completion_tokens: maxOutput } : { max_tokens: maxOutput }),
         stream,
         // Ask for the usage block a stream otherwise leaves out; the reader's own parameters still win.
         ...(stream && !noStreamUsage.has(limitKey(profile)) ? { stream_options: { include_usage: true } } : {}),
