@@ -31,6 +31,8 @@ vi.mock('react', async (original) => ({
     hooks.effects.push(effect);
   },
   useLayoutEffect: () => {},
+  // No renderer here: a deferred value is the value itself.
+  useDeferredValue: (value: unknown) => value,
 }));
 vi.mock('react-dom/client', () => ({
   createRoot: () => ({
