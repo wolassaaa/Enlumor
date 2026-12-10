@@ -57,7 +57,7 @@
    - **修法**：#43 让界面把手上每条批注的版本号告诉主进程，版本没变的只回一个占位，界面用上一份视图补齐；只有变了的批注会过 IPC。#42 顺带把侧栏列表改成延后渲染。
    - **效果**：1000 笔画新编辑库这条，最长卡顿 0（没有长任务），擦除加撤销 600 到 640 毫秒；`dense-ink` 的 6 条计时测试全过。
    - 同一天还修了一个回归：#28（W7）让这个页面上的撤销变成 3.4 到 5 秒，#34 改回 365 毫秒左右。
-   - 合并后要重跑一次 `npm run release:verified` 确认门禁放行。
+   - 合并后在 `5653ea3` 上重跑 `npm run release:verified`：11 道门禁第一次就全部通过，没有豁免、没有"重试才过"，`RELEASE: allowed`。
 10. ~~没有 CI、没有格式化和 lint；运行过程（模型每一步说了什么）不落盘。~~ 已修：CI 在 PR #6 加上；格式化和 lint 是 F2；运行记录是 B1。按拍板第 6 项的默认，运行记录不存模型原话，只存每一步做了什么、用了多少。
 
 还开着 1 条（3）。K9 的"不超过 5 条"已经达到。
@@ -121,4 +121,4 @@ C1 运行清单（12-11）：验收脚本每次在报告旁写一份 `manifest.j
 
 设置页「模型设置」里加了「运行记录」一栏（里程碑"有余力再做"的一项）：显示有几条、多大，能打开所在文件夹（试用的同学可以把文件发给我们），清除要点两次。
 
-下一步：发 `0.2.0-beta.1` 的 GitHub 预发布版给同学试用（发之前先问作者），约好两位同学。发布说明的草稿在 [releases/0.2.0-beta.1.md](releases/0.2.0-beta.1.md)（含 SmartScreen 放行步骤和 DeepSeek 三步配置），试用怎么做、记什么在 [beta-testing.md](beta-testing.md)。第 4 周的成绩表（C2）要花模型费，开跑前问作者；工具已经备好（#39）：`scripts/acceptance/run-acceptance.ps1 -Thinking default,off -Repeat 3 -SkipInApp` 跑 18 次，`node scripts/acceptance/scorecard.mjs` 出表。注意计划里的"28 题"是 22 道题加三套题各两步准备，K7 的 25/28 要不要改成按 22 道题算，等你定。视频脚本（G1）写成了一页，在 [promo/video-script.md](promo/video-script.md)；README 开头（D3）的草稿是一个没合并的 draft PR，等成绩表和视频再填。
+下一步：发 `0.2.0-beta.1` 的 GitHub 预发布版给同学试用（发之前先问作者）。安装包已经在本地验证构建好：`5653ea3`，`Enlumor-0.2.0-beta.1-win.zip`，SHA256 `ce0e40fc14a3f804f6e0102e21009af5dd60703e49068eb3e40ed8ce069c60ce`（在 `.claude/worktrees/dreamy-golick-b035a8/release/` 里，`release/` 不进版本库；你要在自己的检出里重新构建也行，SHA 会不同），约好两位同学。发布说明的草稿在 [releases/0.2.0-beta.1.md](releases/0.2.0-beta.1.md)（含 SmartScreen 放行步骤和 DeepSeek 三步配置），试用怎么做、记什么在 [beta-testing.md](beta-testing.md)。第 4 周的成绩表（C2）要花模型费，开跑前问作者；工具已经备好（#39）：`scripts/acceptance/run-acceptance.ps1 -Thinking default,off -Repeat 3 -SkipInApp` 跑 18 次，`node scripts/acceptance/scorecard.mjs` 出表。注意计划里的"28 题"是 22 道题加三套题各两步准备，K7 的 25/28 要不要改成按 22 道题算，等你定。视频脚本（G1）写成了一页，在 [promo/video-script.md](promo/video-script.md)；README 开头（D3）的草稿是一个没合并的 draft PR，等成绩表和视频再填。
