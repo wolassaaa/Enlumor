@@ -190,6 +190,32 @@ export class WorkspaceEdits {
       .get(id, c.documentId, c.fingerprint);
     return r ? JSON.parse(r.payload as string) : null;
   }
+  /** Operations carry every mark they changed, so their metadata is extracted once per operation and kept until this
+   * connection rewrites that operation or another connection commits (data_version), as with parsed marks. */
+  private freshOperationMeta() {
+    const now = dataVersion(this.db);
+    if (now !== this.operationsAt || this.operationMeta.size > 20000) {
+      this.operationMeta.clear();
+      this.operationsAt = now;
+    }
+  }
+  private operationMetadata(id: string) {
+    const cached = this.operationMeta.get(id);
+    if (cached) return cached;
+    const row = this.db
+      .prepare(
+        "SELECT json_extract(payload,'$.operationId','$.currentVersions','$.redoEligible') AS metadata FROM edit_operations WHERE operationId=?",
+      )
+      .get(id)!;
+    const [operationId, currentVersions, redoEligible] = JSON.parse(row.metadata as string);
+    const meta = {
+      operationId: operationId as string,
+      currentVersions: currentVersions as Record<string, number>,
+      redoEligible: !!redoEligible,
+    };
+    this.operationMeta.set(id, meta);
+    return meta;
+  }
   history(c: CommandContext, actor: EditActor): { undoIds: string[]; redoIds: string[] } {
     this.context(c);
     const key = actorKey(actor);
@@ -200,30 +226,8 @@ export class WorkspaceEdits {
           v < Number.MAX_SAFE_INTEGER && Number(current.get(c.documentId, c.fingerprint, id)?.version ?? 0) === v,
       );
     // History buttons need metadata, not megabytes of stroke deltas/inverses.
-    // SQLite projects from the same authoritative rows/read transaction; no cache.
-    // Operations carry every mark they changed, so their metadata is extracted once per operation and kept until this
-    // connection rewrites that operation or another connection commits (data_version), as with parsed marks.
-    const now = dataVersion(this.db);
-    if (now !== this.operationsAt || this.operationMeta.size > 20000) {
-      this.operationMeta.clear();
-      this.operationsAt = now;
-    }
-    const extract = this.db.prepare(
-      "SELECT json_extract(payload,'$.operationId','$.currentVersions','$.redoEligible') AS metadata FROM edit_operations WHERE operationId=?",
-    );
-    const decode = (r: Record<string, unknown>) => {
-      const id = String(r.operationId),
-        cached = this.operationMeta.get(id);
-      if (cached) return cached;
-      const [operationId, currentVersions, redoEligible] = JSON.parse(extract.get(id)!.metadata as string);
-      const meta = {
-        operationId: operationId as string,
-        currentVersions: currentVersions as Record<string, number>,
-        redoEligible: !!redoEligible,
-      };
-      this.operationMeta.set(id, meta);
-      return meta;
-    };
+    this.freshOperationMeta();
+    const decode = (r: Record<string, unknown>) => this.operationMetadata(String(r.operationId));
     const undoIds = this.db
       .prepare(
         `SELECT operationId FROM edit_operations WHERE documentId=? AND fingerprint=? AND actorKey=? AND action='edit' AND state='applied' ORDER BY rowid DESC`,
@@ -463,6 +467,8 @@ export class WorkspaceEdits {
   }
   private writeHistory(w: HistoryWrite) {
     const c = w.operation.context;
+    // Planned before this transaction writes any operation row, so the metadata read here is committed and may be cached.
+    const relinked = w.relink?.length ? this.planRelinks(c, w.relink, w.target?.operationId) : new Map();
     if (w.clearRedoFor)
       for (const r of this.db
         .prepare(
@@ -474,7 +480,11 @@ export class WorkspaceEdits {
         this.updateOperation(o);
       }
     if (w.target) this.updateOperation(w.target);
-    for (const r of w.relink ?? []) this.relink(c, r, w.target?.operationId);
+    for (const [id, versions] of relinked) {
+      const o = this.readOperation(c, id)!;
+      Object.assign(o.currentVersions, versions);
+      this.updateOperation(o);
+    }
     const o = w.operation;
     this.operationMeta.delete(o.operationId);
     this.db
@@ -490,21 +500,27 @@ export class WorkspaceEdits {
         JSON.stringify(o),
       );
   }
-  /** Undo and redo are rare and user-driven, so reading every group's version map here is affordable. */
-  private relink(c: CommandContext, r: HistoryRelink, skip?: string) {
-    const rows = this.db
-      .prepare(
-        "SELECT operationId, json_extract(payload,'$.currentVersions') AS versions FROM edit_operations WHERE documentId=? AND fingerprint=? AND action='edit' AND state=?",
-      )
-      .all(c.documentId, c.fingerprint, r.state);
-    for (const row of rows) {
-      if (row.operationId === skip) continue;
-      const version = (JSON.parse(row.versions as string) as Record<string, number>)[r.id];
-      if (version === undefined || !r.from.includes(version)) continue;
-      const o = this.readOperation(c, row.operationId as string)!;
-      o.currentVersions[r.id] = r.to;
-      this.updateOperation(o);
-    }
+  /** Which other groups get which new versions (see HistoryRelink), worked out on metadata alone: an operation's payload
+   * holds every changed mark and currentVersions sits at its end, so reading it per relink would parse megabytes of ink. */
+  private planRelinks(c: CommandContext, relinks: HistoryRelink[], skip?: string) {
+    this.freshOperationMeta();
+    const candidates = this.db
+      .prepare("SELECT operationId, state FROM edit_operations WHERE documentId=? AND fingerprint=? AND action='edit'")
+      .all(c.documentId, c.fingerprint)
+      .filter((row) => row.operationId !== skip)
+      .map((row) => ({
+        id: String(row.operationId),
+        state: row.state as HistoryRelink['state'],
+        versions: { ...this.operationMetadata(String(row.operationId)).currentVersions },
+      }));
+    const changed = new Map<string, Record<string, number>>();
+    for (const r of relinks)
+      for (const op of candidates) {
+        if (op.state !== r.state || !r.from.includes(op.versions[r.id])) continue;
+        op.versions[r.id] = r.to;
+        changed.set(op.id, { ...changed.get(op.id), [r.id]: r.to });
+      }
+    return changed;
   }
   private updateOperation(o: EditOperation) {
     this.operationMeta.delete(o.operationId);
