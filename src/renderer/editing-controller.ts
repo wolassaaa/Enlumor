@@ -1,6 +1,7 @@
 import type { EditingBridge, EditingSession, EditingView, EditResult } from '../shared/editing-bridge';
 import type { EditCommand, EditRequest } from '../shared/editing-commands';
 import { unwrap } from '../shared/model';
+import { expandEditingView, knownVersions } from '../shared/editing-view-delta';
 const RETRYABLE = new Set(['STORE_BUSY', 'EDIT_FAILED']);
 /** Coordinates drafts and receipts, never predicts a commit or manufactures an inverse. */
 export class EditingController {
@@ -8,6 +9,7 @@ export class EditingController {
   private epoch = 0;
   private draft: { sessionId: string; request: EditRequest; uncertain: boolean } | null = null;
   private flight: Promise<EditResult> | null = null;
+  private last: { sessionId: string; view: EditingView } | null = null;
   constructor(
     private bridge: EditingBridge,
     private onView: (view: EditingView) => void,
@@ -27,14 +29,23 @@ export class EditingController {
     if (s) await this.refresh(s, epoch);
   }
   private async refresh(s: EditingSession, epoch: number) {
-    const v = unwrap(await this.bridge.getEditingView(s.sessionId));
+    const v = (await this.delta(s)) ?? unwrap(await this.bridge.getEditingView(s.sessionId));
     if (
       epoch === this.epoch &&
       this.session?.sessionId === s.sessionId &&
       v.context.documentId === s.context.documentId &&
       v.context.fingerprint === s.context.fingerprint
-    )
+    ) {
+      this.last = { sessionId: s.sessionId, view: v };
       this.onView(v);
+    }
+  }
+  /** Asks only for marks that changed since the last view of this session; null means fetch the full view. */
+  private async delta(s: EditingSession): Promise<EditingView | null> {
+    const prev = this.last?.sessionId === s.sessionId ? this.last.view : null;
+    if (!prev || !this.bridge.getEditingViewDelta) return null;
+    const d = unwrap(await this.bridge.getEditingViewDelta({ sessionId: s.sessionId, known: knownVersions(prev) }));
+    return expandEditingView(d, prev);
   }
   async submit(command: EditCommand): Promise<EditResult> {
     if (this.draft || this.flight) throw Error('UNSAVED_CHANGE');

@@ -4,6 +4,7 @@ const bridge: Bridge = {
   getEditingCapabilities: () => ipcRenderer.invoke('editing:capabilities'),
   activateEditingDocument: (id) => ipcRenderer.invoke('editing:activate', id),
   getEditingView: (id) => ipcRenderer.invoke('editing:view', id),
+  getEditingViewDelta: (v) => ipcRenderer.invoke('editing:view-delta', v),
   prepareEditingPage: (v) => ipcRenderer.invoke('editing:page', v),
   prepareEditingAnchor: (v) => ipcRenderer.invoke('editing:anchor', v),
   executeUserEdit: (v) => ipcRenderer.invoke('editing:execute', v),

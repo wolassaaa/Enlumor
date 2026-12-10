@@ -4,12 +4,14 @@ import type { EditMark } from './editing-commands';
 import type { EditRequest, VerifiedAnchor } from './editing-commands';
 import type { EditResult } from '../main/editing-executor';
 import type { Reply } from './model';
+import type { EditingViewDelta, KnownVersions } from './editing-view-delta';
 export type { EditResult };
 export type EditingSession = { sessionId: string; context: CommandContext };
 export type EditingBridge = {
   getEditingCapabilities(): Promise<Reply<{ enabled: boolean }>>;
   activateEditingDocument(documentId: string | null): Promise<Reply<EditingSession | null>>;
   getEditingView(sessionId: string): Promise<Reply<EditingView>>;
+  getEditingViewDelta(input: { sessionId: string; known: KnownVersions }): Promise<Reply<EditingViewDelta>>;
   prepareEditingPage(input: { sessionId: string; requestId: string; pageIndex: number }): Promise<Reply<EditingView>>;
   prepareEditingAnchor(input: {
     sessionId: string;
