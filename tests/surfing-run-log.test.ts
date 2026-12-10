@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { SurfingRequests, type SurfingRequestPorts } from '../src/main/surfing-requests';
 import {
   appendSurfingRun,
+  clearSurfingRunLog,
+  surfingRunLogInfo,
   classifySurfingFailure,
   loggableParameters,
   type SurfingRunRecord,
@@ -191,6 +193,24 @@ describe('run log file', () => {
     appendSurfingRun(file, run, 50);
     expect(existsSync(file + '.1')).toBe(true);
     expect(readFileSync(file, 'utf8').trim().split('\n')).toHaveLength(1);
+  });
+  it('counts records across the log and its rotated copy, and clears both', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'enlumor-runs-')),
+      file = path.join(dir, 'logs', 'surfing-runs.jsonl');
+    expect(surfingRunLogInfo(file)).toEqual({ records: 0, bytes: 0 });
+    const run = { version: 1, kind: 'ask' } as unknown as SurfingRunRecord;
+    appendSurfingRun(file, run);
+    appendSurfingRun(file, run);
+    writeFileSync(file + '.1', '{"a":1}\n\n{"b":2}\n');
+    const info = surfingRunLogInfo(file);
+    expect(info.records).toBe(4);
+    expect(info.bytes).toBeGreaterThan(0);
+    clearSurfingRunLog(file);
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(file + '.1')).toBe(false);
+    expect(surfingRunLogInfo(file)).toEqual({ records: 0, bytes: 0 });
+    clearSurfingRunLog(file);
+    rmSync(dir, { recursive: true, force: true });
   });
   it('never throws when the folder cannot be written', () => {
     expect(appendSurfingRun(path.join('\0bad', 'x.jsonl'), {} as SurfingRunRecord)).toBe(false);

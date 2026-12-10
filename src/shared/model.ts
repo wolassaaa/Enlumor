@@ -56,6 +56,10 @@ export type Bridge = EditingBridge &
     lookupCitation(input: { doi: string; consent: true }): Promise<Reply<CitationMeta>>;
     /** Paragraph-by-paragraph translation: sends only the given passages of one page. */
     translatePage(input: PageTranslationRequest): Promise<Reply<PassageTranslation[]>>;
+    /** The local Surfing run log (no paper text, questions, answers or keys): its size, its folder, deleting it. */
+    getRunLog(): Promise<Reply<{ records: number; bytes: number }>>;
+    openRunLogFolder(): Promise<Reply<void>>;
+    clearRunLog(): Promise<Reply<void>>;
     listAiProfiles(): Promise<Reply<AiProfileView[]>>;
     saveAiProfile(input: AiProfileInput): Promise<Reply<AiProfileView>>;
     deleteAiProfile(id: string): Promise<Reply<void>>;
