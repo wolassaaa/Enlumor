@@ -21,17 +21,35 @@
 
 ---
 
-## Latest development snapshot — 27 October 2026 (code freeze)
+## Stuck on a paper? Enlumor walks you through it.
 
-The development branches add three things:
+Open a paper and ask it something, or just say "walk me through this one". Enlumor answers step by step and glides the page to each passage it relies on. Every quote is checked by code: it exists word for word in the paper.
 
-- **Surfing whole-document co-reading** that walks you through an answer step by step, gliding to each place in the paper.
-- **Thinking levels** taken from the model's own API.
-- **The editing library** as the default annotation path, with PDF export and a `--legacy-editing` switch.
+<!-- TODO(owner): demo video or a GIF cut from it goes here (G1, planned for 12-24). -->
 
-Full-document sending still needs explicit confirmation. Real-model results so far cover one model, DeepSeek V4.1 Flash.
+**[Download the 0.2.0 beta](https://github.com/wolassaaa/Enlumor/releases)** for Windows. Unzip and run; no Python, no account. The build is not code-signed, so the first launch may show "Windows protected your PC": choose *More info* → *Run anyway*.
 
-This is **development code**, not a new stable binary release. Windows **0.1.15** remains the last verified release named here. See [current development status](docs/STATUS.md) for measurements and known gaps, and the [roadmap](docs/ROADMAP.md) for what comes next.
+### Start asking in three steps
+
+1. Sign up on the DeepSeek platform, add a small balance and create a key on the *API Keys* page.
+2. In Enlumor, open *Model settings*, pick **DeepSeek**, paste the key and choose *Save and test*. The test sends one fixed short sentence, never your paper.
+3. Open a paper, choose *Surfing*, confirm what will be sent, and ask.
+
+You pay DeepSeek directly. Nothing comes to us: your key stays encrypted on your PC, and requests go straight to DeepSeek.
+
+### How reliable is it?
+
+<!-- TODO(C2): fill in after the scorecard run: commit, 28 questions, default and no thinking, 3 runs each, every result with its run manifest. -->
+
+| Question set | Questions | Passed (default thinking) | Passed (thinking off) |
+| --- | --- | --- | --- |
+| Pending | 28 | — | — |
+
+Limits: only DeepSeek has been tested with a real key; other providers have only mock tests. Papers up to about 50 pages. Scanned PDFs without a text layer cannot use Surfing.
+
+### Besides guided reading
+
+Select a passage to translate it, say it simply, explain it, or take it to Surfing as a question. You can also copy it with its source as a citation. These send only the text you selected, and the first time in each document you are shown exactly what will be sent.
 
 ## Reading first
 
@@ -68,18 +86,15 @@ Export annotations to a **separate PDF** while preserving the original. A local 
 
 | State | What it means here |
 | :--- | :--- |
-| **Windows 0.1.15 release** | Reader, annotation and local-persistence foundation; separate annotated export; Cruise controls and provider configuration in the released code. |
-| **Acceptance still needed** | Real-provider behaviour for the chosen model, and foreground reading during real AI streaming/export. A provider setting is not a successful live connection. |
-| **Separate candidate work** | Later passage/source-checking changes and editing-command work must be evaluated separately. Candidate library tests are not proof of production integration. |
+| **0.2.0 beta** | Reader and annotations (undo survives restarts), separate annotated PDF export, Surfing guided reading with checked quotes, and the selection tools. |
+| **Still being measured** | The 28-question scorecard, providers other than DeepSeek with real keys, and first use by readers other than the author. A provider setting is not a successful live connection. |
 | **Long-term vision** | Persistent cognitive modelling, cross-document research memory and additional clients. No validated public macOS or iPad release is claimed. |
 
 ## Getting started
 
-### Run an existing local Windows release
+### Run a release
 
-If you already have a verified release, extract its ZIP to a folder and launch `Enlumor.exe`. In a development checkout, `启动 Enlumor.cmd` follows the local `release/latest.json` pointer. The packaged app does not need a separate Python installation.
-
-Release binaries are generated locally by the verified-release pipeline. This README does not imply a publicly uploaded download exists.
+Most people should use the download link above. In a development checkout, `启动 Enlumor.cmd` follows the local `release/latest.json` pointer.
 
 ### Build from source
 
