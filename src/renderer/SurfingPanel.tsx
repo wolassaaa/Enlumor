@@ -28,6 +28,7 @@ function rememberWindow(profile: { id: string; model: string } | undefined, valu
   }
 }
 import type { SurfingDepth } from '../main/surfing-requests';
+import type { SurfingDraft } from './ask-selection';
 // Guided reading preferences are the reader's own; 30 seconds per stop unless they choose otherwise.
 const DEFAULT_DWELL = 30,
   PLAY_REQUEST_LIMIT = 20;
@@ -79,6 +80,7 @@ export function SurfingPanel({
   onSettings,
   onExit,
   pageIndex,
+  draft,
 }: {
   document: OpenedDocument;
   reader: PdfReader;
@@ -90,6 +92,8 @@ export function SurfingPanel({
   pageIndex: number;
   onSettings: () => void;
   onExit: () => void;
+  /** A question started from the selection toolbar ("问 AI"); shown in the composer, never sent by itself. */
+  draft?: SurfingDraft | null;
 }) {
   const [status, setStatus] = useState('idle'),
     [error, setError] = useState(''),
@@ -111,6 +115,16 @@ export function SurfingPanel({
     [answers, setAnswers] = useState<Record<number, SurfingExplanation>>({});
   const [question, setQuestion] = useState(''),
     [conversation, setConversation] = useState<{ id: string; question: string; explanation: SurfingExplanation }[]>([]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!draft) return;
+    setQuestion(draft.text);
+    // Select the default question, so typing replaces it and sending as it is still works.
+    requestAnimationFrame(() => {
+      composer.current?.focus();
+      composer.current?.setSelectionRange(draft.questionStart, draft.text.length);
+    });
+  }, [draft?.id]);
   // The path to an answer being walked: which answer, which step, whether it moves on by itself, and seconds left there.
   const [tour, setTour] = useState<{
       id: string;
@@ -1113,6 +1127,7 @@ export function SurfingPanel({
         <label htmlFor="surfing-question">随时插话 · 当前第 {pageIndex + 1} 页</label>
         <textarea
           id="surfing-question"
+          ref={composer}
           aria-label="Surfing 随时提问"
           maxLength={2000}
           rows={3}
@@ -1169,7 +1184,6 @@ export function SurfingPanel({
         <span>即将推出</span>
         <ul>
           <li>AI 帮你划重点、画箭头和写便签</li>
-          <li>选中原文，一键带着上下文深入研究</li>
           <li>记住你的阅读目标与对话，下次接着读</li>
           <li>开放给外部 Agent 使用（MCP）</li>
         </ul>

@@ -15,10 +15,10 @@ export type SelectionAssistJob = {
   top: number;
 };
 
-const titles = { translate: '翻译', plain: '讲简单' } as const;
+const titles = { translate: '翻译', plain: '讲简单', explain: '解释' } as const;
 
 function heading(job: SelectionAssistJob) {
-  if (job.kind === 'plain') return '讲简单';
+  if (job.kind !== 'translate') return titles[job.kind];
   return translationTarget(job.text) === 'en' ? '翻译成英文' : '翻译成中文';
 }
 
