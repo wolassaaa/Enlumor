@@ -9,8 +9,9 @@ const root = path.resolve('.');
 const evidence = process.env.ENLUMOR_EVIDENCE_DIR || 'evidence/performance';
 mkdirSync('.cache/benchmark', { recursive: true });
 mkdirSync(evidence, { recursive: true });
-const editingPreview = process.argv.includes('--editing-preview');
-const editingArgs = editingPreview ? ['--editing-preview'] : [];
+// The app always edits through the workspace command log now; the old applyAnnotationChange path is
+// read-only (LEGACY_READ_ONLY), so the benchmark measures editing commands. --editing-preview is still
+// accepted and changes nothing.
 const scanned = process.argv.includes('--scanned');
 const source = path.join(
   root,
@@ -37,7 +38,7 @@ for (let i = 0; i < 3; i++) {
   const launch = benchmarkLaunch(process.argv[3] ? path.resolve(process.argv[3]) : undefined, root);
   app = await electron.launch({
     ...launch,
-    args: [...launch.args, ...editingArgs, `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'enlumor-bench-'))}`],
+    args: [...launch.args, `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'enlumor-bench-'))}`],
     env,
   });
   const page = await app.firstWindow();
@@ -55,26 +56,7 @@ try {
   await expect(page.locator('#viewer canvas').first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole('status')).toContainText('已恢复', { timeout: 30000 });
   editing = await page.evaluate(
-    async ({ preview, scanned }) => {
-      if (!preview) {
-        const list = await window.enlumor.listDocuments();
-        const doc = list.value[0];
-        const marks = Array.from({ length: 1000 }, (_, i) => ({
-          id: `stress-${i}`,
-          documentId: doc.id,
-          fingerprint: doc.fingerprint,
-          pageIndex: i % 200,
-          type: 'highlight',
-          author: 'user',
-          color: '#f4cf58',
-          quote: `Evidence ${i}`,
-          note: '',
-          quads: [[48, 570, 200, 570, 48, 550, 200, 550]],
-        }));
-        const r = await window.enlumor.applyAnnotationChange({ documentId: doc.id, upserts: marks, deletes: [] });
-        if (!r.ok) throw Error(r.error.message);
-        return null;
-      }
+    async ({ scanned }) => {
       const unwrap = (r) => {
         if (!r.ok) throw Error(r.error.message);
         return r.value;
@@ -165,7 +147,7 @@ try {
         marks: 1000,
       };
     },
-    { preview: editingPreview, scanned },
+    { scanned },
   );
   // Reload through the ordinary recent-document UI so real annotation cards are mounted.
   await page.locator('.recent>button').first().click();
@@ -233,11 +215,7 @@ for (let i = 0; i < 3; i++) {
   const start = performance.now();
   const child = spawn(
     path.resolve(portable),
-    [
-      ...editingArgs,
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'enlumor-start-'))}`,
-    ],
+    [`--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'enlumor-start-'))}`],
     { windowsHide: true, env },
   );
   let browser;
@@ -269,7 +247,7 @@ const result = {
   portableStartupMs: portableStartup,
   scrolling,
   readingSave: saves,
-  ...(editingPreview ? { editing } : {}),
+  editing,
 };
 writeFileSync(`${evidence}/${label}.json`, JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result));

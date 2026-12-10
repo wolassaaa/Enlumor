@@ -14,7 +14,7 @@ try {
     env: { ...process.env, ENLUMOR_DEV_URL: 'http://localhost:5173' },
   });
   const page = await app.firstWindow();
-  await page.getByRole('heading', { name: '让理解， 留在原文旁。' }).waitFor({ timeout: 10000 });
+  await page.getByRole('heading', { name: '今天想读点什么？' }).waitFor({ timeout: 10000 });
   mkdirSync('evidence/ui-runtime', { recursive: true });
   await page.screenshot({ path: 'evidence/ui-runtime/welcome.png' });
   console.log('DEV_RENDERER: PASS');
