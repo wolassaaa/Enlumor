@@ -32,6 +32,15 @@ const profile = (protocol: AiProtocol, endpoint = 'https://models.example/v1'): 
   parameters: {},
 });
 const prompt = { system: 'Explain only supplied evidence.', user: '中文原文' };
+it('asks OpenAI for max_completion_tokens, which its reasoning models need, and others for max_tokens', () => {
+  const openai = buildAiRequest({ ...profile('openai-chat', 'https://api.openai.com/v1'), model: 'o3' }, prompt, true);
+  expect(openai.body.max_completion_tokens).toBe(256);
+  expect(openai.body).not.toHaveProperty('max_tokens');
+  expect(openai.body).not.toHaveProperty('temperature');
+  const deepseek = buildAiRequest(profile('openai-chat', 'https://api.deepseek.com'), prompt, true);
+  expect(deepseek.body.max_tokens).toBe(256);
+  expect(deepseek.body).not.toHaveProperty('max_completion_tokens');
+});
 it('builds Chat and Responses endpoints without duplicate version and keeps protocol shapes distinct', () => {
   const chat = buildAiRequest(profile('openai-chat'), prompt, true);
   expect(chat.url).toBe('https://models.example/v1/chat/completions');
