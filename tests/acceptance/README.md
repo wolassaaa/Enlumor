@@ -48,4 +48,13 @@ scripts/acceptance/run-acceptance.ps1       # 默认跑 lumen、attention、atte
 scripts/acceptance/run-acceptance.ps1 -Benchmarks lumen -SkipInApp
 ```
 
+### 成绩表（C2）
+
+```powershell
+scripts/acceptance/run-acceptance.ps1 -Thinking default,off -Repeat 3 -SkipInApp   # 3 套题 × 2 档 × 3 次 = 18 次运行
+node scripts/acceptance/scorecard.mjs --out .cache/acceptance/scorecard.md
+```
+
+`scorecard.mjs` 只读 `history.jsonl` 里的分数，取最近一次运行的提交（或 `--commit <前缀>`），按题集和思考档位分组，给出每道题几次里过了几次。同一提交上有带未提交改动的运行时拒绝出表，除非加 `--allow-dirty`。题数不含每次都做的"连接"和"准备全文"两步；计划里的"28 题"是 22 道题加上三套题各两步准备。
+
 基准 PDF 放在 `.cache/benchmarks/`（不进版本库，因为里面有别人的论文）：每套题要 `<名字>-benchmark.pdf`，App 内测试模式还要 `<名字>-qr-only.pdf`，都用上面的 `benchmark.py add` 生成。App 内测试模式的用例是 `in-app-real.spec.ts`，只有设了 `ENLUMOR_INAPP=1` 才会跑，所以单独 `npm run acceptance` 不会多花钱。
