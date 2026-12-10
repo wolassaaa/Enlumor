@@ -319,7 +319,11 @@ describe('production Workspace schema5 and editing transactions', () => {
         signal(),
       ),
     );
-    expect(edits.history(f.context, edits.actor)).toEqual({ undoIds: [], redoIds: [update.operationId] });
+    // The creation's content is back, so it is the next undo (W7).
+    expect(edits.history(f.context, edits.actor)).toEqual({
+      undoIds: [create.operationId],
+      redoIds: [update.operationId],
+    });
     committed(
       await runEditingCommand(
         {
@@ -333,6 +337,27 @@ describe('production Workspace schema5 and editing transactions', () => {
     );
     expect(edits.history(f.context, edits.actor).redoIds).toEqual([]);
     expect(edits.history(f.context, { kind: 'user', id: 'other' })).toEqual({ undoIds: [], redoIds: [] });
+  });
+  it('lists the next step down after an undo, and the next step up after a redo, on the same mark (W7)', async () => {
+    const f = fixture();
+    const { edits } = await open(f.file);
+    const h = editingHost(edits, f.context);
+    const run = async (requestId: string, command: unknown) =>
+      committed(await runEditingCommand({ context: f.context, requestId, command }, h, signal()));
+    const create = await run('c', freeNote);
+    const id = Object.keys(create.versions)[0];
+    const update = await run('u', { type: 'update_mark', id, expectedVersion: 1, patch: { note: 'new' } });
+    const history = () => edits.history(f.context, edits.actor);
+    await run('undo-u', { type: 'undo_edit', operationId: update.operationId });
+    expect(history()).toEqual({ undoIds: [create.operationId], redoIds: [update.operationId] });
+    await run('undo-c', { type: 'undo_edit', operationId: create.operationId });
+    expect(edits.readSnapshot(f.context).marks).toHaveLength(0);
+    expect(history()).toEqual({ undoIds: [], redoIds: [create.operationId] });
+    await run('redo-c', { type: 'redo_edit', operationId: create.operationId });
+    expect(history()).toEqual({ undoIds: [create.operationId], redoIds: [update.operationId] });
+    await run('redo-u', { type: 'redo_edit', operationId: update.operationId });
+    expect(history()).toEqual({ undoIds: [update.operationId], redoIds: [] });
+    expect(edits.readSnapshot(f.context).marks[0].note).toBe('new');
   });
   it('revokes transaction ports after return or rejected async callback; late continuations cannot write', async () => {
     const f = fixture();

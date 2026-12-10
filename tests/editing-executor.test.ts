@@ -397,7 +397,7 @@ describe('targeted durable history', () => {
     expect(h.readSnapshot(h.context).marks[0]).toMatchObject({ note: 'changed', version: 4 });
     expect(h.count('operations')).toBe(3);
   });
-  it('restores deleted content with a newer tombstone version and prevents ABA creation reuse', async () => {
+  it('restores deleted content with a newer tombstone version, then undoes the creation itself', async () => {
     const { host: h } = fixture();
     const created = committed(await edit(h, create));
     const id = Object.keys(created.versions)[0];
@@ -406,8 +406,38 @@ describe('targeted durable history', () => {
     expect(h.count('marks')).toBe(0);
     committed(await edit(h, { type: 'undo_edit', operationId: deleted.operationId }, 'undo-delete'));
     expect(h.readSnapshot(h.context).marks[0].version).toBe(3);
-    code(await edit(h, { type: 'undo_edit', operationId: created.operationId }, 'undo-create'), 'VERSION_CONFLICT');
-    expect(h.readOperation(h.context, created.operationId)?.state).toBe('applied');
+    // W7: undoing the delete gives the creation back its content, so it can be undone next.
+    committed(await edit(h, { type: 'undo_edit', operationId: created.operationId }, 'undo-create'));
+    expect(h.count('marks')).toBe(0);
+    expect(h.readSnapshot(h.context).versions[id]).toBe(4);
+    expect(h.readOperation(h.context, created.operationId)?.state).toBe('undone');
+  });
+  it('undoes the same mark step by step and redoes back up in order (W7)', async () => {
+    const { host: h } = fixture();
+    h.seed(mark());
+    const note = () => h.readSnapshot(h.context).marks[0]?.note;
+    const one = committed(await edit(h, update('mark', 1, 'one'), 'one'));
+    const two = committed(await edit(h, update('mark', 2, 'two'), 'two'));
+    const undo = (op: { operationId: string }, id: string) =>
+      edit(h, { type: 'undo_edit', operationId: op.operationId }, id);
+    const redo = (op: { operationId: string }, id: string) =>
+      edit(h, { type: 'redo_edit', operationId: op.operationId }, id);
+    committed(await undo(two, 'u2'));
+    expect(note()).toBe('one');
+    committed(await undo(one, 'u1'));
+    expect(note()).toBe('');
+    // Redoing out of order would skip a step: the upper group waits for the lower one.
+    code(await redo(two, 'r2-early'), 'VERSION_CONFLICT');
+    committed(await redo(one, 'r1'));
+    expect(note()).toBe('one');
+    // The lower group is covered again once the upper one is back.
+    committed(await redo(two, 'r2'));
+    expect(note()).toBe('two');
+    code(await undo(one, 'u1-early'), 'VERSION_CONFLICT');
+    committed(await undo(two, 'u2-again'));
+    committed(await undo(one, 'u1-again'));
+    expect(note()).toBe('');
+    expect(h.readSnapshot(h.context).marks[0].version).toBe(9);
   });
   it('does not overwrite another source edit or move history on a conflict', async () => {
     const { host: h } = fixture();
