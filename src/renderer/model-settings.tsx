@@ -3,6 +3,7 @@ import { unwrap } from '../shared/model';
 import type { AiProfileInput, AiProfileView, AiProtocol } from '../shared/ai';
 import { surfingSeesPages } from '../shared/surfing-scope';
 import { aiErrorMessage } from '../shared/ai-error-messages';
+import { RunLogSettings } from './run-log-settings';
 import {
   LEGACY_DEFAULT_MAX_OUTPUT,
   MAX_OUTPUT_LIMIT,
@@ -665,6 +666,7 @@ export function ModelSettings({ close, returnFocus }: { close: () => void; retur
             </button>
           </div>
         </details>
+        <RunLogSettings />
         {selectedView?.credentialStorage === 'session' && (
           <p role="status">系统加密不可用，密钥仅保留本次会话；重启后需重新填写。</p>
         )}

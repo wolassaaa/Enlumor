@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { AiProtocol, AiUsage } from '../shared/ai';
 
@@ -86,4 +86,25 @@ export function appendSurfingRun(file: string, record: SurfingRunRecord, limit =
   } catch {
     return false;
   }
+}
+
+/** The log and the one older file kept after rotation. */
+const runLogFiles = (file: string) => [file, file + '.1'];
+
+/** How much the reader has on disk, for the settings page. Reads the files; they are at most about 10 MB together. */
+export function surfingRunLogInfo(file: string): { records: number; bytes: number } {
+  let records = 0,
+    bytes = 0;
+  for (const f of runLogFiles(file)) {
+    if (!existsSync(f)) continue;
+    const text = readFileSync(f, 'utf8');
+    bytes += Buffer.byteLength(text);
+    records += text.split('\n').filter((line) => line.trim()).length;
+  }
+  return { records, bytes };
+}
+
+/** Deletes the log and its rotated copy. The next request starts a new file. */
+export function clearSurfingRunLog(file: string) {
+  for (const f of runLogFiles(file)) rmSync(f, { force: true });
 }

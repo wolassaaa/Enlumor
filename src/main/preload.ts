@@ -34,6 +34,9 @@ const bridge: Bridge = {
     ipcRenderer.on('app:background', listener);
     return () => ipcRenderer.removeListener('app:background', listener);
   },
+  getRunLog: () => ipcRenderer.invoke('runlog:info'),
+  openRunLogFolder: () => ipcRenderer.invoke('runlog:open'),
+  clearRunLog: () => ipcRenderer.invoke('runlog:clear'),
   listAiProfiles: () => ipcRenderer.invoke('ai:profiles:list'),
   saveAiProfile: (input) => ipcRenderer.invoke('ai:profiles:save', input),
   deleteAiProfile: (id) => ipcRenderer.invoke('ai:profiles:delete', id),

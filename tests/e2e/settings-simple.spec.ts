@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
@@ -171,5 +171,45 @@ test('relay: a pasted key is enough to pick a model and its reported context win
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
     server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));
+  }
+});
+
+test('run log: shows its size, opens its folder and deletes it after a second click', async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'enlumor-runlog-'));
+  const app = await electron.launch({
+    executablePath: process.env.ENLUMOR_TEST_APP,
+    args: [...(process.env.ENLUMOR_TEST_APP ? [] : [path.resolve('.')]), '--user-data-dir=' + folder],
+  });
+  try {
+    const page = await app.firstWindow();
+    // Two records, written where the app writes them; opening the folder is recorded instead of opening Explorer.
+    const logs = await app
+      .evaluate(({ app, shell }) => {
+        (globalThis as any).opened = '';
+        shell.openPath = async (p: string) => {
+          (globalThis as any).opened = p;
+          return '';
+        };
+        return app.getPath('userData');
+      })
+      .then((dir) => path.join(dir, 'logs'));
+    mkdirSync(logs, { recursive: true });
+    writeFileSync(path.join(logs, 'surfing-runs.jsonl'), '{"version":1}\n{"version":1}\n');
+    await page.getByRole('button', { name: '模型设置', exact: true }).click();
+    await page.getByText('运行记录', { exact: true }).click();
+    await expect(page.getByLabel('运行记录大小')).toHaveText('共 2 条，28 B');
+    await page.getByRole('button', { name: '打开所在文件夹', exact: true }).click();
+    await expect.poll(() => app.evaluate(() => (globalThis as any).opened)).toBe(logs);
+    await page.getByRole('button', { name: '清除', exact: true }).click();
+    await expect(page.getByLabel('运行记录大小')).toHaveText('共 2 条，28 B');
+    mkdirSync(evidence, { recursive: true });
+    await page.getByLabel('运行记录大小').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(evidence, 'run-log.png') });
+    await page.getByRole('button', { name: '确认删除', exact: true }).click();
+    await expect(page.getByLabel('运行记录大小')).toHaveText('还没有记录');
+    await expect(page.getByText('运行记录已删除', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '清除', exact: true })).toBeDisabled();
+  } finally {
+    await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
   }
 });

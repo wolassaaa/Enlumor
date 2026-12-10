@@ -2936,3 +2936,23 @@ summary {
     scroll-behavior: auto !important;
   }
 }
+
+/* The run log section sits right under 高级设置 and shares its look. */
+.ai-advanced.ai-runlog {
+  margin-top: 0;
+  border-top: 0;
+}
+.ai-runlog p {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ai-runlog-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.ai-runlog-actions .danger {
+  color: var(--peach-ink);
+  border-color: var(--peach);
+}

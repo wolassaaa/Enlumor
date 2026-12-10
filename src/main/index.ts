@@ -1,11 +1,11 @@
 import { SurfingSessions } from './surfing-sessions';
 import { SurfingRuntime } from './surfing-runtime';
-import { appendSurfingRun } from './surfing-run-log';
+import { appendSurfingRun, clearSurfingRunLog, surfingRunLogInfo } from './surfing-run-log';
 import { measureSurfingInputTokens } from './surfing-token-worker-host';
 import { openEditingWorkspace } from './editing-workspace';
 import { EditingSourceService } from './editing-sources';
 import { EditingIpc, registerEditingIpc } from './editing-ipc';
-import { app, BrowserWindow, dialog, ipcMain, protocol, net, safeStorage } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, protocol, net, safeStorage, shell } from 'electron';
 import { AiProfiles } from './ai-profiles';
 import { validateBenchmarkManifest } from '../shared/benchmark';
 import { generateText, listAiModelInfo, listAiModels } from './ai-client';
@@ -194,6 +194,15 @@ app
     handle('selection:cancel', (id) => selectionAssist!.cancel(typeof id === 'string' ? id : undefined));
 
     handle('document:list', () => workspace.list());
+    // The reader can see how big the local run log is, open its folder (to send it to us) or delete it.
+    const runLog = () => path.join(app.getPath('userData'), 'logs', 'surfing-runs.jsonl');
+    handle('runlog:info', () => surfingRunLogInfo(runLog()));
+    handle('runlog:open', async () => {
+      mkdirSync(path.dirname(runLog()), { recursive: true });
+      const failed = await shell.openPath(path.dirname(runLog()));
+      if (failed) throw Error('RUNLOG_OPEN_FAILED: ' + failed);
+    });
+    handle('runlog:clear', () => clearSurfingRunLog(runLog()));
     handle('ai:profiles:list', () => aiProfiles.list());
     handle('ai:profiles:save', (input) => aiProfiles.save(input));
     handle('ai:profiles:delete', (id) => aiProfiles.delete(id));
