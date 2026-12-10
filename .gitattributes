@@ -18,27 +18,12 @@ evidence/page-navigation/originals/* -text
 
 evidence/round-six/originals/* -text
 
-evidence/cruise-protocols/originals/* -text
-
-evidence/cruise-blocks/originals/* -text
-evidence/cruise-control/originals/* -text
-evidence/cruise-session/originals/* -text
-evidence/native-apis/originals/* -text
-evidence/native-apis/ROLLBACK.sh text eol=lf
-
 evidence/settings-simplify/ORIGINAL.* -text
 
-evidence/v04-wave-a/originals/* -text
-
-evidence/v051-wave-a/originals/* -text
 evidence/document-command-task1/originals/* -text
 evidence/document-command-task2/originals/* -text
 evidence/document-command-task2/baseline-tests/** -text
 evidence/editing-command-library/originals/** -text -diff
 evidence/editing-command-library/*.txt -text -diff
-evidence/production-integration-design/originals/** -text -diff
-evidence/production-integration-design/*.txt -text -diff
-evidence/production-integration-plan/originals/** -text -diff
-evidence/production-integration-plan/*.txt -text -diff
 evidence/editing-production-integration/originals/** -text -diff
 evidence/editing-production-integration/*.txt -text -diff

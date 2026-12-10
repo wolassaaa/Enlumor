@@ -21,3 +21,7 @@ evidence/**/userData/
 evidence/**/win-unpacked/
 evidence/**/MODIFIED_FILE/
 evidence/**/node_modules/
+
+# Test and release runs write screenshots and records here. Only the 0.1.15 release record and the
+# originals the check-*-rollback scripts read are tracked; the rest is on branch archive/evidence-2026-12-11.
+/evidence/
