@@ -5,6 +5,9 @@
  *   ENLUMOR_ACCEPTANCE_PDF       a benchmark PDF, or any paper together with ENLUMOR_ACCEPTANCE_MANIFEST
  *   ENLUMOR_ACCEPTANCE_MANIFEST  a manifest to attach to that paper (see tests/acceptance/*-benchmark.json)
  *   default                      the generated Lumen Routing fixture with its manifest
+ *
+ * Every run also writes manifest.json (C1): commit, benchmark and PDF hashes, prompt version, model, thinking level,
+ * request outcomes and token usage, built from the app's own run log. See run-manifest.ts.
  */
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -20,10 +23,12 @@ import {
   type BenchmarkCheck,
   type BenchmarkManifest,
 } from '../../src/shared/benchmark';
+import { buildRunManifest, runRecords, type RunManifest } from './run-manifest';
 
 const root = path.resolve('.'),
   base = path.join(root, '.cache', 'acceptance'),
-  stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19),
+  startedAt = new Date().toISOString(),
+  stamp = startedAt.replace(/[:.]/g, '-').slice(0, 19),
   out = path.join(base, stamp);
 const python =
   process.env.ENLUMOR_PYTHON ||
@@ -211,7 +216,44 @@ async function guidedCheck(page: Page, c: Check): Promise<Omit<Result, 'id' | 'n
   };
 }
 
-function report(manifest: Manifest | null) {
+function git(...args: string[]) {
+  try {
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+/** C1: ties this run's score to code, questions, prompts and model. Never holds the key or any model text. */
+function writeRunManifest(manifest: Manifest, pdf: string, userData: string): RunManifest {
+  const log = path.join(userData, 'logs', 'surfing-runs.jsonl');
+  const run = buildRunManifest({
+    stamp,
+    commit: {
+      sha: git('rev-parse', 'HEAD') || 'unknown',
+      dirty: !!git('status', '--porcelain', '--untracked-files=no'),
+    },
+    app: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version,
+    benchmark: { name: manifest.name, checks: manifest.checks.length, manifest, pdf: readFileSync(pdf) },
+    model: {
+      protocol,
+      service: facts['接口'] || '',
+      model: facts['模型'] || '',
+      thinking: facts['思考程度'] || '',
+      vision: facts['看图'] === '能',
+    },
+    records: existsSync(log) ? runRecords(readFileSync(log, 'utf8'), startedAt) : [],
+    results,
+  });
+  writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(run, null, 2));
+  facts['提交'] = run.commit.sha.slice(0, 7) + (run.commit.dirty ? '（有未提交改动）' : '');
+  facts['提示词'] = run.prompts.join('、') || '没有请求';
+  facts['用量'] = run.usage.reportedSteps
+    ? `输入 ${run.usage.inputTokens}、输出 ${run.usage.outputTokens}（${run.usage.reportedSteps}/${run.usage.steps} 步有厂商用量）`
+    : `厂商没有返回用量（${run.usage.steps} 步）`;
+  return run;
+}
+
+function report(manifest: Manifest | null, run: RunManifest | null) {
   const passed = results.filter((r) => r.status === 'pass').length,
     history = path.join(base, 'history.jsonl');
   if (manifest && results.length > 1)
@@ -222,6 +264,10 @@ function report(manifest: Manifest | null) {
         benchmark: manifest.name,
         model: facts['模型'],
         service: facts['接口'],
+        thinking: run?.model.thinking,
+        commit: run?.commit.sha,
+        dirty: run?.commit.dirty,
+        prompts: run?.prompts,
         passed,
         total: results.length,
         checks: Object.fromEntries(results.map((r) => [r.id, r.status])),
@@ -312,6 +358,7 @@ test('real model benchmark', async () => {
   // request, but it still pauses guided reading (which keeps sending paid requests), and the guided checks need it running.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].removeAllListeners('blur'));
   let vision = false;
+  const userData = await app.evaluate(({ app }) => app.getPath('userData'));
   try {
     facts['接口'] = new URL(endpoint).origin;
     facts['协议'] = protocol;
@@ -390,8 +437,15 @@ test('real model benchmark', async () => {
   } finally {
     facts['思考提示'] =
       String(await app.evaluate(() => (globalThis as any).surfingThinking || 0).catch(() => 0)) + ' 次';
-    report(manifest);
     await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+    // After exit, so every run record has been appended.
+    let run: RunManifest | null = null;
+    try {
+      run = writeRunManifest(manifest, pdf, userData);
+    } catch (e) {
+      facts['运行清单'] = '写入失败：' + (e instanceof Error ? e.message : String(e)).slice(0, 200);
+    }
+    report(manifest, run);
     console.log('ACCEPTANCE REPORT ' + path.join(out, 'report.html'));
   }
 });
