@@ -1,0 +1,18 @@
+{
+ "target": [
+  "probe-release-gates.test.ts :: release gates a functional test that passed only on its retry is listed, and does not block",
+  "probe-release-wiring.test.ts :: probe: flaky retry wiring release.mjs runs the e2e gate with one retry and a JSON report, and uses flakyTests",
+  "probe-release-wiring.test.ts :: probe: flaky retry wiring types declare flakyTests and the flaky field",
+  "probe-release-wiring.test.ts :: probe: flaky retry wiring stress: deep nesting, several flaky specs, unexpected and skipped are not flaky"
+ ],
+ "guard": [
+  "probe-release-gates.test.ts :: release gates a must gate gets one try",
+  "probe-release-gates.test.ts :: release gates a retry gate passes when any try passes, and says it needed a retry",
+  "probe-release-gates.test.ts :: release gates a retry gate that fails every try blocks the release",
+  "probe-release-gates.test.ts :: release gates only the owner can let a failed retry gate through, by name, and it is recorded",
+  "probe-release-gates.test.ts :: release gates a must gate cannot be waived, and an unknown waiver stops the release before it starts",
+  "probe-release-wiring.test.ts :: probe: flaky retry wiring stress: a gate with no flaky tests has no flaky field and is not unstable",
+  "probe-release-wiring.test.ts :: probe: flaky retry wiring stress: a must gate that throws twice still blocks"
+ ],
+ "exclude": "/keep-alive comments from a queued request/"
+}

@@ -571,6 +571,7 @@ function App() {
     if (pending.current) throw new Error('UNSAVED_CHANGE');
     if (current.current) unwrap(await window.enlumor.saveReadingState(current.current));
   }
+  // Keep this the first effect in App: tests/reader-takeover.test.ts runs effects by position.
   useEffect(() => {
     reader.current = new PdfReader(
       container.current!,

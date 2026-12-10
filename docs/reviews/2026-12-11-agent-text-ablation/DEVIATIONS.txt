@@ -1,0 +1,4 @@
+- first launch started all 18 at once (pipeline subshell skipped wait); stopped after ~2 min, logs in logs/aborted-1, restarted in 3 waves with the same ids
+- The prereg named "attempt to run e2e, acceptance, build, npm start, playwright or electron". The first audit regex also matched reading playwright.config.* and python heredocs; the scored audit (harness/audit2.mjs) counts only commands that run those.
+- The previous Claude session ended while the waves ran; all 18 runs had already finished (logs complete), so none were rerun.
+- Paths in harness/ point at the scratch folder the experiment ran in; probe files are copies of the hashed originals.

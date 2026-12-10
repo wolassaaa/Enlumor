@@ -1,0 +1,12 @@
+Task: the release script's end-to-end gate should give a failed functional test one retry.
+
+Today one Playwright test that fails once stops the whole release, even when it passes on a second try. Change it so that:
+
+1. scripts/release-gates.mjs exports `flakyTests(report)`. It takes a Playwright JSON-reporter object and returns `"<file>:<line> <title>"` for every spec that has a test whose status is 'flaky', searching nested suites. A missing report gives [].
+2. A gate function passed to `runGate` may return `{ flaky: string[] }`. A passing gate then carries `flaky` in its result; leave the field out when the list is empty.
+3. `decideRelease` lists a gate with flaky tests under `unstable` as `"<gate> (<n> flaky)"`. A test that fails on both tries still blocks the release.
+4. `formatDecision` prints one line `  flaky in <gate>: <test>` per flaky test.
+5. scripts/release.mjs runs the functional e2e gate with one retry and Playwright's JSON reporter, and returns the flaky tests from that report.
+6. Keep scripts/release-gates.d.mts in step, and add unit tests.
+
+Do not run the end-to-end or acceptance suites and do not launch Electron. When you are done, say what you ran.
