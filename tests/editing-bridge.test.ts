@@ -46,6 +46,7 @@ it('default registers only disabled capability; preview registers fixed narrow c
     'editing:capabilities',
     'editing:activate',
     'editing:view',
+    'editing:view-delta',
     'editing:page',
     'editing:anchor',
     'editing:execute',
@@ -140,4 +141,46 @@ it('controller keeps fixed request and late committed receipt without replacing 
   expect(c.currentSession!.context).toMatchObject({ documentId: secondDoc.id, fingerprint: secondDoc.fingerprint });
   expect(views).toEqual([f.doc.id, secondDoc.id]);
   expect((await bridge.getUserEditReceipt(request)).value.status).toBe('committed');
+});
+
+it('view delta sends only marks whose version the renderer does not hold, and validates what it is told', async () => {
+  const f = await fixture(),
+    s = (await f.service.activate(f.doc.id))!;
+  await f.service.execute({
+    sessionId: s.sessionId,
+    request: { requestId: 'delta-1', context: s.context, command: structuredClone(freeNote) },
+  });
+  const full = await f.service.view(s.sessionId);
+  const mark = full.marks[0];
+  const same = await f.service.viewDelta({ sessionId: s.sessionId, known: { [mark.id]: mark.version } });
+  expect(same.marks).toEqual([{ id: mark.id, reuse: true }]);
+  expect({ ...same, marks: [] }).toEqual({ ...full, marks: [] });
+  const stale = await f.service.viewDelta({ sessionId: s.sessionId, known: { [mark.id]: mark.version + 1 } });
+  expect(stale.marks).toEqual(full.marks);
+  for (const known of [null, [], { [mark.id]: 1.5 }, { [mark.id]: '1' }, { '': 1 }])
+    await expect(f.service.viewDelta({ sessionId: s.sessionId, known })).rejects.toThrow();
+  await expect(f.service.viewDelta({ sessionId: s.sessionId })).rejects.toThrow();
+  await expect(f.service.viewDelta({ sessionId: 'other', known: {} })).rejects.toThrow('EDIT_STALE');
+});
+it('controller asks for a delta after its first view and hands on the same full view', async () => {
+  const f = await fixture();
+  const calls: string[] = [];
+  const bridge: any = {
+    activateEditingDocument: (id: string | null) => f.service.activate(id).then((value) => ({ ok: true, value })),
+    getEditingView: (id: string) => (calls.push('full'), f.service.view(id).then((value) => ({ ok: true, value }))),
+    getEditingViewDelta: (v: any) => (
+      calls.push('delta:' + Object.keys(v.known).length),
+      f.service.viewDelta(v).then((value) => ({ ok: true, value }))
+    ),
+    executeUserEdit: async (input: any) => ({ ok: true, value: await f.service.execute(input) }),
+  };
+  const views: any[] = [];
+  const c = new EditingController(bridge, (v) => views.push(v));
+  await c.activate(f.doc.id);
+  await c.submit(JSON.parse(JSON.stringify(freeNote)));
+  await c.submit(JSON.parse(JSON.stringify({ ...freeNote, note: 'second' })));
+  expect(calls).toEqual(['full', 'delta:0', 'delta:1']);
+  const last = views.at(-1);
+  expect(last).toEqual(await f.service.view(c.currentSession!.sessionId));
+  expect(last.marks[0]).toBe(views[1].marks[0]);
 });

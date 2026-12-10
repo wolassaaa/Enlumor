@@ -8,6 +8,7 @@ import type { EditingSourceService } from './editing-sources';
 import type { EditingSession } from '../shared/editing-bridge';
 import { copyEditData, identifier, object, validateContext, version } from '../shared/editing-marks';
 import { canonicalDigest } from '../shared/editing-planner';
+import { MAX_KNOWN_MARKS, omitKnownMarks } from '../shared/editing-view-delta';
 import { deriveEditingIds, queryEditingReceipt, runEditingCommand, type EditHost } from './editing-executor';
 
 // Resolve every existing ancestor before any mkdir/open; lexical checks alone accept junction escapes.
@@ -79,6 +80,19 @@ export class EditingIpc {
     const s = this.current(id);
     this.workspace.verified(s.context.documentId);
     return this.edits.view(s.context, this.edits.actor);
+  }
+  /** Same view, but marks the renderer already holds at the same version come back as stubs. */
+  async viewDelta(input: unknown) {
+    object(input, ['sessionId', 'known']);
+    const known: unknown = input.known;
+    if (!known || typeof known !== 'object' || Array.isArray(known)) throw Error('EDIT_INVALID');
+    const entries = Object.entries(known);
+    if (entries.length > MAX_KNOWN_MARKS) throw Error('EDIT_TOO_LARGE');
+    for (const [id, v] of entries) {
+      identifier(id);
+      if (!Number.isSafeInteger(v)) throw Error('EDIT_INVALID');
+    }
+    return omitKnownMarks(await this.view(input.sessionId), known as Record<string, number>);
   }
   private async request<T>(
     input: unknown,
@@ -202,6 +216,7 @@ export function registerEditingIpc(
   if (!service) return;
   handle('editing:activate', (v) => service.activate(v));
   handle('editing:view', (v) => service.view(v));
+  handle('editing:view-delta', (v) => service.viewDelta(v));
   handle('editing:page', (v) => service.page(v));
   handle('editing:anchor', (v) => service.anchor(v));
   handle('editing:execute', (v) => service.execute(v));
